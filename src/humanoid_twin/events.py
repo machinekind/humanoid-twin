@@ -20,7 +20,12 @@ class HardwareEvents:
     """
 
     def __init__(
-        self, echo: Callable[[str], None], body: Body, motors: list[Motor], bus: MotorBus, computer_on: Callable[[], bool]
+        self,
+        echo: Callable[[str], None],
+        body: Body,
+        motors: list[Motor],
+        bus: MotorBus,
+        computer_on: Callable[[], bool],
     ):
         self._echo = echo
         self._body = body

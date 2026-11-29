@@ -21,13 +21,25 @@ STICK = AbsInfo(value=0, min=-32767, max=32767, fuzz=16, flat=128, resolution=0)
 TRIGGER = AbsInfo(value=0, min=0, max=1023, fuzz=0, flat=0, resolution=0)
 CAPABILITIES = {
     ecodes.EV_KEY: [
-        ecodes.BTN_A, ecodes.BTN_B, ecodes.BTN_X, ecodes.BTN_Y,
-        ecodes.BTN_TL, ecodes.BTN_TR, ecodes.BTN_SELECT, ecodes.BTN_START,
-        ecodes.BTN_MODE, ecodes.BTN_THUMBL, ecodes.BTN_THUMBR,
+        ecodes.BTN_A,
+        ecodes.BTN_B,
+        ecodes.BTN_X,
+        ecodes.BTN_Y,
+        ecodes.BTN_TL,
+        ecodes.BTN_TR,
+        ecodes.BTN_SELECT,
+        ecodes.BTN_START,
+        ecodes.BTN_MODE,
+        ecodes.BTN_THUMBL,
+        ecodes.BTN_THUMBR,
     ],
     ecodes.EV_ABS: [
-        (ecodes.ABS_X, STICK), (ecodes.ABS_Y, STICK), (ecodes.ABS_Z, TRIGGER),
-        (ecodes.ABS_RX, STICK), (ecodes.ABS_RY, STICK), (ecodes.ABS_RZ, TRIGGER),
+        (ecodes.ABS_X, STICK),
+        (ecodes.ABS_Y, STICK),
+        (ecodes.ABS_Z, TRIGGER),
+        (ecodes.ABS_RX, STICK),
+        (ecodes.ABS_RY, STICK),
+        (ecodes.ABS_RZ, TRIGGER),
     ],
 }
 

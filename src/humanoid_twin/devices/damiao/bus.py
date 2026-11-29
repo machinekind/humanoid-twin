@@ -16,7 +16,9 @@ class MotorBus:
 
     def __init__(self, buses: dict[str, can.BusABC], config: RobotConfig, motors: list[Motor]):
         self._buses = buses
-        self._responders = {(m.bus, m.can_id): Responder(m.can_id, motor) for m, motor in zip(config.motors, motors)}
+        self._responders = {
+            (m.bus, m.can_id): Responder(m.can_id, motor) for m, motor in zip(config.motors, motors, strict=True)
+        }
         self._reply_offset = config.master_id_offset
 
     @classmethod

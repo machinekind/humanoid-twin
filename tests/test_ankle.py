@@ -16,7 +16,7 @@ def test_zero_pose_gives_zero_motor_angles(left):
 def test_rods_keep_their_length(left, pitch, roll):
     linkage = Linkage(left)
     foot = _rot_y(pitch) @ _rot_x(roll)
-    for rod, angle in zip(linkage._rods, linkage.motor_angles(pitch, roll)):
+    for rod, angle in zip(linkage._rods, linkage.motor_angles(pitch, roll), strict=True):
         crank_end = rod.axis + _rot_y(angle) @ (rod.crank_end - rod.axis)
         assert np.linalg.norm(crank_end - foot @ rod.foot_point) == pytest.approx(rod.length)
 

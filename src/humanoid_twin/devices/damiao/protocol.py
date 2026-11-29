@@ -52,7 +52,18 @@ def encode_status(s: Status, m: MotorModel) -> bytes:
     p = to_uint(s.angle, -m.position_max, m.position_max, 16)
     v = to_uint(s.velocity, -m.velocity_max, m.velocity_max, 12)
     t = to_uint(s.torque, -m.torque_max, m.torque_max, 12)
-    return bytes([s.state << 4 | s.can_id & 0xF, p >> 8, p & 0xFF, v >> 4, (v & 0xF) << 4 | t >> 8, t & 0xFF, TEMPERATURE, TEMPERATURE])
+    return bytes(
+        [
+            s.state << 4 | s.can_id & 0xF,
+            p >> 8,
+            p & 0xFF,
+            v >> 4,
+            (v & 0xF) << 4 | t >> 8,
+            t & 0xFF,
+            TEMPERATURE,
+            TEMPERATURE,
+        ]
+    )
 
 
 def register_target(data: bytes) -> int:

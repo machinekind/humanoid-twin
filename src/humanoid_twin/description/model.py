@@ -11,12 +11,18 @@ HARNESS = "harness"
 # The default pose of roboparty_deploy, with the soles 3 mm above the floor.
 HOME_BASE = [0.0, 0.0, 0.75, 1.0, 0.0, 0.0, 0.0]
 HOME_JOINTS = {
-    "left_thigh_pitch_joint": -0.1, "right_thigh_pitch_joint": -0.1,
-    "left_knee_joint": 0.3, "right_knee_joint": 0.3,
-    "left_ankle_pitch_joint": -0.2, "right_ankle_pitch_joint": -0.2,
-    "left_arm_pitch_joint": 0.18, "right_arm_pitch_joint": 0.18,
-    "left_arm_roll_joint": 0.06, "right_arm_roll_joint": -0.06,
-    "left_elbow_pitch_joint": 0.78, "right_elbow_pitch_joint": 0.78,
+    "left_thigh_pitch_joint": -0.1,
+    "right_thigh_pitch_joint": -0.1,
+    "left_knee_joint": 0.3,
+    "right_knee_joint": 0.3,
+    "left_ankle_pitch_joint": -0.2,
+    "right_ankle_pitch_joint": -0.2,
+    "left_arm_pitch_joint": 0.18,
+    "right_arm_pitch_joint": 0.18,
+    "left_arm_roll_joint": 0.06,
+    "right_arm_roll_joint": -0.06,
+    "left_elbow_pitch_joint": 0.78,
+    "right_elbow_pitch_joint": 0.78,
 }
 
 

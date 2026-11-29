@@ -29,5 +29,7 @@ class Twin:
 
     def step(self) -> None:
         reading = self._actuation.read(*self._body.joints())
-        torque = np.array([m.drive(a, v) for m, a, v in zip(self._motors, reading.angle, reading.velocity)])
+        torque = np.array(
+            [m.drive(a, v) for m, a, v in zip(self._motors, reading.angle, reading.velocity, strict=True)]
+        )
         self._body.step(self._actuation.joint_torque(torque, reading))

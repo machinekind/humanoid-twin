@@ -63,6 +63,6 @@ class Actuation:
         torque = self._sign * motor_torque
         joint_torque = np.zeros(len(self._joint))
         joint_torque[self._joint[self._direct]] = torque[self._direct]
-        for ankle, jacobian in zip(self._ankles, reading.ankle_jacobians):
+        for ankle, jacobian in zip(self._ankles, reading.ankle_jacobians, strict=True):
             joint_torque[ankle.joints] = jacobian.T @ torque[ankle.motors]
         return joint_torque

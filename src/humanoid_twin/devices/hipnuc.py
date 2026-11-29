@@ -42,9 +42,16 @@ def euler(quat: np.ndarray) -> tuple[float, float, float]:
 def hi91(reading: ImuReading, time: float) -> bytes:
     """The 0x91 payload for a reading at a time in seconds."""
     return HI91.pack(
-        0x91, 0, TEMPERATURE, PRESSURE, int(time * 1000) & 0xFFFFFFFF,
-        *(reading.specific_force / GRAVITY), *np.degrees(reading.angular_velocity), *NO_MAGNETIC_FIELD,
-        *euler(reading.orientation), *reading.orientation,
+        0x91,
+        0,
+        TEMPERATURE,
+        PRESSURE,
+        int(time * 1000) & 0xFFFFFFFF,
+        *(reading.specific_force / GRAVITY),
+        *np.degrees(reading.angular_velocity),
+        *NO_MAGNETIC_FIELD,
+        *euler(reading.orientation),
+        *reading.orientation,
     )
 
 

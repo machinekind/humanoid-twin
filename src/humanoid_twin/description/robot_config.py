@@ -60,7 +60,9 @@ def load(path: Path) -> RobotConfig:
     with open(path) as f:
         document = yaml.safe_load(f)
     motors, robot = document["motors"], document["robot"]
-    bus_of_motor = [bus for bus, count in zip(motors["motor_interface"], motors["motor_num"]) for _ in range(count)]
+    bus_of_motor = [
+        bus for bus, count in zip(motors["motor_interface"], motors["motor_num"], strict=True) for _ in range(count)
+    ]
     joint_of_motor = {motor: joint for joint, motor in enumerate(robot["urdf2motor"])}
     left_long, left_short, right_long, right_short = robot["close_chain_motor_idx"]
     return RobotConfig(

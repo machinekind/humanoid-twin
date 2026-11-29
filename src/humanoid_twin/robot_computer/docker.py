@@ -12,4 +12,4 @@ def command() -> list[str]:
 
 
 def run(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([*command(), *args], capture_output=True, text=True)
+    return subprocess.run([*command(), *args], capture_output=True, text=True, check=False)
