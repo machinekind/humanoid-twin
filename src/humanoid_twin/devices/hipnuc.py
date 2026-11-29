@@ -1,4 +1,4 @@
-"""The HiPNUC IMU, sending 0x91 packets through a pseudo-terminal.
+"""The HiPNUC IMU, which sends 0x91 packets through a serial port.
 
 A frame is the sync bytes 5A A5, the payload length, a CRC-16/XMODEM over the
 first four bytes and the payload, and the payload. All fields are
@@ -13,9 +13,18 @@ from pathlib import Path
 
 import numpy as np
 
+from humanoid_twin.simulation.body import Body, ImuReading
+from humanoid_twin.simulation.loop import Periodic
+
 RATE = 500.0
 GRAVITY = 9.8  # the driver converts the acceleration from g with this value
+# Tag, reserved, temperature °C, pressure Pa, time ms, acceleration g,
+# angular velocity °/s, magnetic field µT, roll, pitch and yaw °, quaternion.
 HI91 = struct.Struct("<BHbfI3f3f3f3f4f")
+# Values the robot software does not use.
+TEMPERATURE = 30
+PRESSURE = 101325.0
+NO_MAGNETIC_FIELD = (0.0, 0.0, 0.0)
 
 
 def frame(payload: bytes) -> bytes:
@@ -32,38 +41,50 @@ def euler(quat: np.ndarray) -> tuple[float, float, float]:
     return tuple(np.degrees([roll, pitch, yaw]))
 
 
-def hi91(quat: np.ndarray, gyro: np.ndarray, acc: np.ndarray, time: float) -> bytes:
-    """The 0x91 payload for an orientation, an angular velocity in rad/s and
-    a specific force in m/s²."""
+def hi91(reading: ImuReading, time: float) -> bytes:
+    """The 0x91 payload for a reading at a time in seconds."""
     return HI91.pack(
-        0x91, 0, 30, 101325.0, int(time * 1000) & 0xFFFFFFFF,
-        *(acc / GRAVITY), *np.degrees(gyro), 0.0, 0.0, 0.0,
-        *euler(quat), *quat,
+        0x91, 0, TEMPERATURE, PRESSURE, int(time * 1000) & 0xFFFFFFFF,
+        *(reading.specific_force / GRAVITY), *np.degrees(reading.angular_velocity), *NO_MAGNETIC_FIELD,
+        *euler(reading.orientation), *reading.orientation,
     )
 
 
-class Imu:
-    """A pseudo-terminal that the robot software opens as the IMU serial port.
+class ImuPort:
+    """A pseudo-terminal that the robot software opens as the serial port of the IMU.
 
-    path becomes a symlink to the terminal.
+    path becomes a symlink to the terminal. The port sends the IMU readings
+    of the body at the rate of the IMU.
     """
 
-    def __init__(self, path: Path):
-        self.master, self._slave = os.openpty()
+    def __init__(self, path: Path, body: Body):
+        self._body = body
+        self._periodic = Periodic(1 / RATE)
+        self._master, self._slave = os.openpty()
         tty.setraw(self._slave)
-        os.set_blocking(self.master, False)
+        os.set_blocking(self._master, False)
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.unlink(missing_ok=True)
         self.path.symlink_to(os.ttyname(self._slave))
 
-    def send(self, quat: np.ndarray, gyro: np.ndarray, acc: np.ndarray, time: float) -> None:
+    def update(self, time: float) -> None:
+        if self._periodic.due(time):
+            self.send(self._body.imu(), time)
+
+    def send(self, reading: ImuReading, time: float) -> None:
         try:
-            os.write(self.master, frame(hi91(quat, gyro, acc, time)))
+            os.write(self._master, frame(hi91(reading, time)))
         except BlockingIOError:
             pass  # Nobody reads the port, and its buffer is full.
 
     def close(self) -> None:
         self.path.unlink(missing_ok=True)
-        os.close(self.master)
+        os.close(self._master)
         os.close(self._slave)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()

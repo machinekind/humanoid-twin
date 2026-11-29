@@ -5,27 +5,27 @@ import functools
 import os
 import signal
 import subprocess
-import time
 from pathlib import Path
 
 import click
-import mujoco
 from pyroute2 import IPRoute
 
 from humanoid_twin import paths, viewer
-from humanoid_twin.description import model as twin_model
-from humanoid_twin.description import robot_config as joints
+from humanoid_twin.description import model as body_model
+from humanoid_twin.description import robot_config
 from humanoid_twin.devices import vcan as can_interfaces
-from humanoid_twin.devices.damiao.bus import CanLink
-from humanoid_twin.devices.hipnuc import Imu
-from humanoid_twin.events import Events
+from humanoid_twin.devices.damiao.bus import MotorBus
+from humanoid_twin.devices.damiao.motor import Motor
+from humanoid_twin.devices.hipnuc import ImuPort
+from humanoid_twin.events import HardwareEvents
 from humanoid_twin.robot_computer import computer as robot_software
-from humanoid_twin.shared import SharedState
+from humanoid_twin.session import Session, Sharing, TwinAlreadyRunning, TwinNotRunning
+from humanoid_twin.simulation.actuation import Actuation
+from humanoid_twin.simulation.body import Body
+from humanoid_twin.simulation.loop import RealTimeLoop
 from humanoid_twin.simulation.twin import Twin
 
-CACHE = paths.CACHE
-PID_FILE = CACHE / "twin.pid"
-STATE_FILE = CACHE / "twin.state"
+SESSION = Session()
 
 robot_yaml_option = click.option(
     "--robot-yaml",
@@ -41,79 +41,39 @@ def main() -> None:
     """Virtual twin of the Czesio humanoid."""
 
 
-def _twin(robot_yaml: Path) -> Twin:
-    twin = Twin(twin_model.load(), joints.load(robot_yaml))
-    mujoco.mj_resetDataKeyframe(twin.model, twin.data, 0)
-    return twin
-
-
-def _running_pid() -> int | None:
-    """The process of the running twin, from the PID file."""
-    try:
-        pid = int(PID_FILE.read_text())
-        command = Path(f"/proc/{pid}/cmdline").read_bytes()
-    except (FileNotFoundError, ValueError):
-        return None
-    return pid if b"humanoid" in command else None
-
-
-def _alive(pid: int) -> bool:
-    """Whether the process exists and has not exited, as a zombie has."""
-    try:
-        status = Path(f"/proc/{pid}/status").read_text()
-    except FileNotFoundError:
-        return False
-    return "State:\tZ" not in status
-
-
-@contextlib.contextmanager
-def _only_twin(twin: Twin):
-    """Record the twin in the PID file, and let SIGTERM stop it."""
-    pid = _running_pid()
-    if pid is not None:
-        raise click.ClickException(f"a twin already runs as process {pid}; stop it with humanoid-twin stop")
-    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
-    PID_FILE.write_text(str(os.getpid()))
-    signal.signal(signal.SIGTERM, lambda *_: setattr(twin, "stopping", True))
-    try:
-        yield
-    finally:
-        PID_FILE.unlink(missing_ok=True)
-
-
 @main.command()
 @robot_yaml_option
-@click.option(
-    "--imu",
-    type=click.Path(dir_okay=False, path_type=Path),
-    default=CACHE / "ttyIMU",
-    show_default=True,
-    help="Symlink to the pseudo-terminal of the IMU.",
-)
-def run(robot_yaml: Path, imu: Path) -> None:
+def run(robot_yaml: Path) -> None:
     """Run the twin for the robot software to drive, until Ctrl+C or stop."""
-    twin = _twin(robot_yaml)
-    with _only_twin(twin):
-        state = SharedState(STATE_FILE, twin.model, create=True)
-        state.eq_active[:] = twin.data.eq_active
-        link = CanLink(twin.config, twin.motors)
-        port = Imu(imu)
-        click.echo(f"IMU on {port.path}")
-        try:
-            twin.run(link, port, state, Events(twin, link, click.echo, robot_software.computer_on))
-        finally:
-            port.close()
-            link.close()
-            STATE_FILE.unlink(missing_ok=True)
+    config = robot_config.load(robot_yaml)
+    body = Body(body_model.load())
+    motors = [Motor(m.model) for m in config.motors]
+    twin = Twin(body, Actuation(config), motors)
+    try:
+        hosting = SESSION.host(body.model)
+        with hosting as state, MotorBus(config, motors) as bus, ImuPort(SESSION.imu_link, body) as imu:
+            click.echo(f"IMU on {imu.path}")
+            events = HardwareEvents(click.echo, body, motors, bus, robot_software.computer_on)
+            loop = RealTimeLoop(twin, [bus, imu, Sharing(state, body), events])
+            signal.signal(signal.SIGTERM, lambda *_: loop.stop())
+            with contextlib.suppress(KeyboardInterrupt):
+                loop.run()
+    except TwinAlreadyRunning as e:
+        raise click.ClickException(f"a twin already runs as process {e}; stop it with humanoid-twin stop") from e
 
 
 @main.command()
 def view() -> None:
     """Show the running twin."""
-    if _running_pid() is None:
-        raise click.ClickException("no twin is running; start it with humanoid-twin run")
-    model = twin_model.load()
-    viewer.watch(model, SharedState(STATE_FILE, model, create=False), lambda: _running_pid() is not None)
+    model = body_model.load()
+    viewer.watch(model, _attach(model), lambda: SESSION.running_pid() is not None)
+
+
+def _attach(model):
+    try:
+        return SESSION.attach(model)
+    except TwinNotRunning as e:
+        raise click.ClickException("no twin is running; start it with humanoid-twin run") from e
 
 
 @main.command()
@@ -125,14 +85,14 @@ def robot(policy: str, verbose: bool) -> None:
     The robot software starts again whenever it ends, for example after a
     safety stop. Ctrl+C stops it and switches off the robot computer.
     """
-    if _running_pid() is None:
+    if SESSION.running_pid() is None:
         raise click.ClickException("no twin is running; start it with humanoid-twin run")
     with IPRoute() as ip:
         missing = [bus for bus, exists in can_interfaces.present(ip, ["can0", "can1", "can2", "can3"]).items() if not exists]
     if missing:
         raise click.ClickException(f"{', '.join(missing)} missing; create the buses with humanoid-twin can up")
     try:
-        robot_software.switch_on((CACHE / "ttyIMU").resolve())
+        robot_software.switch_on(SESSION.imu_link.resolve())
     except RuntimeError as e:
         raise click.ClickException(f"the robot computer did not start: {e}") from e
     if robot_software.software_running():
@@ -161,19 +121,18 @@ def robot(policy: str, verbose: bool) -> None:
 
 
 @functools.cache
-def _model() -> mujoco.MjModel:
-    return twin_model.load()
+def _body_model():
+    return body_model.load()
 
 
 def _switch_harness() -> str:
     """Switch the harness of the running twin and say what it is now."""
-    if _running_pid() is None or not STATE_FILE.exists():
+    try:
+        state = SESSION.attach(_body_model())
+    except TwinNotRunning:
         return "no twin is running"
-    model = _model()
-    state = SharedState(STATE_FILE, model, create=False)
-    harness = model.equality(twin_model.HARNESS).id
-    state.eq_active[harness] = 0.0 if state.eq_active[harness] else 1.0
-    return "harness on" if state.eq_active[harness] else "harness off"
+    state.harness = not state.harness
+    return "harness on" if state.harness else "harness off"
 
 
 @main.command()
@@ -203,17 +162,11 @@ def stop(timeout: float) -> None:
     """Stop the running twin and switch off the robot computer."""
     if robot_software.switch_off():
         click.echo("switched off the robot computer")
-    pid = _running_pid()
-    if pid is None:
-        click.echo("no twin is running")
-        return
-    os.kill(pid, signal.SIGTERM)
-    deadline = time.monotonic() + timeout
-    while _alive(pid):
-        if time.monotonic() > deadline:
-            raise click.ClickException(f"process {pid} did not stop within {timeout} s")
-        time.sleep(0.1)
-    click.echo(f"stopped the twin, process {pid}")
+    try:
+        pid = SESSION.stop(timeout)
+    except TimeoutError as e:
+        raise click.ClickException(str(e)) from e
+    click.echo("no twin is running" if pid is None else f"stopped the twin, process {pid}")
 
 
 @main.group()
@@ -224,7 +177,7 @@ def can(ctx: click.Context, robot_yaml: Path) -> None:
 
     They live in the running kernel, so a reboot removes them.
     """
-    ctx.obj = list(dict.fromkeys(m.bus for m in joints.load(robot_yaml).motors))
+    ctx.obj = robot_config.load(robot_yaml).buses
 
 
 def _need_root() -> None:

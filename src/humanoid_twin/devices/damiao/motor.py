@@ -1,27 +1,9 @@
 """A Damiao motor in MIT mode."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import IntEnum
 
-
-@dataclass(frozen=True)
-class MotorModel:
-    name: str
-    # Ranges of the MIT frame fields, as the roboparty_deploy driver sets them.
-    position_max: float
-    velocity_max: float
-    torque_max: float
-    kp_max: float
-    kd_max: float
-    # Torque the motor delivers, the limit RoboParty trains with.
-    peak_torque: float
-
-
-DM_J4340P = MotorModel("DM-J4340P", 12.5, 20.0, 28.0, 500.0, 5.0, 27.0)
-DM_J10010L = MotorModel("DM-J10010L", 12.5, 25.0, 200.0, 500.0, 5.0, 120.0)
-
-# Indexed by motor_model in robot.yaml.
-MODELS = (DM_J4340P, DM_J10010L)
+from humanoid_twin.description.robot_config import MotorModel
 
 
 class State(IntEnum):
@@ -47,14 +29,37 @@ class MitCommand:
     torque: float = 0.0
 
 
-@dataclass
 class Motor:
-    """A motor. Angles are of the rotor and include the motor's own zero."""
+    """A motor that applies the MIT law to the last command while it is enabled.
 
-    model: MotorModel
-    state: State = State.DISABLED
-    command: MitCommand = field(default_factory=MitCommand)
-    zero: float = 0.0
+    It reports angles from the zero set on it, so an angle includes no zero
+    offset of robot.yaml.
+    """
+
+    def __init__(self, model: MotorModel):
+        self.model = model
+        self.state = State.DISABLED
+        self.command = MitCommand()
+        self.zero = 0.0
+        self._rotor_angle = 0.0
+        self.velocity = 0.0
+        self.torque = 0.0
+
+    @property
+    def angle(self) -> float:
+        return self._rotor_angle - self.zero
+
+    def drive(self, rotor_angle: float, velocity: float) -> float:
+        """Take the rotor angle and velocity and return the torque."""
+        self._rotor_angle = rotor_angle
+        self.velocity = velocity
+        self.torque = self._mit_torque() if self.state == State.ENABLED else 0.0
+        return self.torque
+
+    def _mit_torque(self) -> float:
+        c = self.command
+        torque = c.kp * (c.position - self.angle) + c.kd * (c.velocity - self.velocity) + c.torque
+        return min(max(torque, -self.model.peak_torque), self.model.peak_torque)
 
     def enable(self) -> None:
         if self.state == State.DISABLED:
@@ -68,18 +73,6 @@ class Motor:
         if self.state not in (State.DISABLED, State.ENABLED):
             self.state = State.DISABLED
 
-    def set_zero(self, rotor_angle: float) -> None:
+    def set_zero(self) -> None:
         """Make the current rotor angle read as zero."""
-        self.zero = rotor_angle
-
-    def angle(self, rotor_angle: float) -> float:
-        """The angle the motor reports."""
-        return rotor_angle - self.zero
-
-    def torque(self, rotor_angle: float, velocity: float) -> float:
-        """Torque for the rotor angle and velocity under the last command."""
-        if self.state != State.ENABLED:
-            return 0.0
-        c = self.command
-        tau = c.kp * (c.position - self.angle(rotor_angle)) + c.kd * (c.velocity - velocity) + c.torque
-        return min(max(tau, -self.model.peak_torque), self.model.peak_torque)
+        self.zero = self._rotor_angle

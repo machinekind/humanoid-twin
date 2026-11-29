@@ -10,7 +10,8 @@ linearly over the range and truncated, as the roboparty_deploy driver does.
 import struct
 from dataclasses import dataclass
 
-from humanoid_twin.devices.damiao.motor import MitCommand, Motor, MotorModel, State
+from humanoid_twin.description.robot_config import MotorModel
+from humanoid_twin.devices.damiao.motor import MitCommand, Motor, State
 
 REGISTER_ID = 0x7FF
 FIXED_PREFIX = b"\xff" * 7
@@ -79,7 +80,7 @@ def register_target(data: bytes) -> int:
 
 
 class Responder:
-    """Answers the frames of one motor and keeps its registers."""
+    """Answers the frames addressed to one motor and keeps its registers."""
 
     def __init__(self, can_id: int, motor: Motor):
         self.can_id = can_id
@@ -87,26 +88,32 @@ class Responder:
         self.registers: dict[int, bytes] = {}
         self.commands = 0  # MIT commands received
 
-    def handle(self, frame_id: int, data: bytes, rotor_angle: float, velocity: float, torque: float) -> bytes | None:
+    def handle(self, frame_id: int, data: bytes) -> bytes | None:
         """Act on a frame and return the reply, or None for a request it does not know."""
-        m = self.motor
         if frame_id == REGISTER_ID:
-            command, register = data[2], data[3]
-            if command == WRITE:
-                self.registers[register] = bytes(data[4:8])
-            if command in (READ, WRITE):
-                return bytes(data[0:4]) + self.registers.get(register, bytes(4))
-            if command != REFRESH:
-                return None
-        elif data[:7] == FIXED_PREFIX and data[7] in (ENABLE, DISABLE, SET_ZERO, CLEAR_ERROR):
-            {
-                ENABLE: m.enable,
-                DISABLE: m.disable,
-                SET_ZERO: lambda: m.set_zero(rotor_angle),
-                CLEAR_ERROR: m.clear_error,
-            }[data[7]]()
+            return self._register_request(data)
+        fixed = self._fixed_command(data)
+        if fixed is not None:
+            fixed()
         else:
-            m.command = decode_command(data, m.model)
+            self.motor.command = decode_command(data, self.motor.model)
             self.commands += 1
-        status = Status(self.can_id, m.state, m.angle(rotor_angle), velocity, torque)
-        return encode_status(status, m.model)
+        return self._status()
+
+    def _fixed_command(self, data: bytes):
+        if data[:7] != FIXED_PREFIX:
+            return None
+        m = self.motor
+        return {ENABLE: m.enable, DISABLE: m.disable, SET_ZERO: m.set_zero, CLEAR_ERROR: m.clear_error}.get(data[7])
+
+    def _register_request(self, data: bytes) -> bytes | None:
+        command, register = data[2], data[3]
+        if command == WRITE:
+            self.registers[register] = bytes(data[4:8])
+        if command in (READ, WRITE):
+            return bytes(data[0:4]) + self.registers.get(register, bytes(4))
+        return self._status() if command == REFRESH else None
+
+    def _status(self) -> bytes:
+        m = self.motor
+        return encode_status(Status(self.can_id, m.state, m.angle, m.velocity, m.torque), m.model)

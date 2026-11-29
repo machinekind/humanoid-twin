@@ -3,48 +3,58 @@
 from collections import Counter
 from collections.abc import Callable
 
+from humanoid_twin.devices.damiao.bus import MotorBus
+from humanoid_twin.devices.damiao.motor import Motor
+from humanoid_twin.simulation.body import Body
+from humanoid_twin.simulation.loop import Periodic
+
 PERIOD = 0.2
 
 
-class Events:
-    """Watches the robot computer, the motors, their MIT commands and the harness.
+class HardwareEvents:
+    """The device that reports the robot computer, the motors, their MIT
+    commands and the harness.
 
-    check(), called every PERIOD of simulation time, reports a change only
-    once it has lasted a whole period, so that the motors that the robot
-    software enables one by one give a single line.
+    A change is reported once it has lasted a whole PERIOD, so that the
+    motors that the robot software enables one by one give a single line.
     """
 
-    def __init__(self, twin, link, echo: Callable[[str], None], computer_on: Callable[[], bool]):
-        self._twin = twin
-        self._link = link
+    def __init__(
+        self, echo: Callable[[str], None], body: Body, motors: list[Motor], bus: MotorBus, computer_on: Callable[[], bool]
+    ):
         self._echo = echo
+        self._body = body
+        self._motors = motors
+        self._bus = bus
         self._computer_on = computer_on
+        self._periodic = Periodic(PERIOD)
+        self._commands = 0
         self._seen: dict[str, str] = {}
         self._reported: dict[str, str] = {}
-        self._commands = 0
 
-    def _motors(self) -> str:
-        counts = Counter(m.state.name.lower().replace("_", " ") for m in self._twin.motors)
-        return ", ".join(f"{n} {state}" for state, n in sorted(counts.items(), key=lambda kv: -kv[1]))
+    def update(self, time: float) -> None:
+        if not self._periodic.due(time):
+            return
+        for name, now in self._observe().items():
+            if self._seen.get(name) == now and self._reported.get(name) != now:
+                self._reported[name] = now
+                self._echo(f"{time:8.1f} s  {now}")
+            self._seen[name] = now
 
-    def _receiving(self) -> str:
-        commands = sum(responder.commands for _, responder in self._link.responders.values())
+    def _observe(self) -> dict[str, str]:
+        return {
+            "computer": "robot computer on" if self._computer_on() else "robot computer off",
+            "motors": f"motors: {self._motor_states()}",
+            "commands": self._commands_received(),
+            "harness": "harness on" if self._body.harness else "harness off",
+        }
+
+    def _motor_states(self) -> str:
+        counts = Counter(m.state.name.lower().replace("_", " ") for m in self._motors)
+        return ", ".join(f"{n} {state}" for state, n in counts.most_common())
+
+    def _commands_received(self) -> str:
+        commands = self._bus.commands
         receiving = commands > self._commands
         self._commands = commands
         return "receiving MIT commands" if receiving else "no MIT commands"
-
-    def _harness(self) -> str:
-        return "harness on" if self._twin.data.eq_active[0] else "harness off"
-
-    def check(self) -> None:
-        computer = "robot computer on" if self._computer_on() else "robot computer off"
-        for name, now in (
-            ("computer", computer),
-            ("motors", f"motors: {self._motors()}"),
-            ("commands", self._receiving()),
-            ("harness", self._harness()),
-        ):
-            if self._seen.get(name) == now and self._reported.get(name) != now:
-                self._reported[name] = now
-                self._echo(f"{self._twin.data.time:8.1f} s  {now}")
-            self._seen[name] = now

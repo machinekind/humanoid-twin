@@ -15,10 +15,11 @@ import time
 import numpy as np
 import pytest
 
-from humanoid_twin.description.robot_config import MotorConfig, RobotConfig
-from humanoid_twin.devices import hipnuc as imu
-from humanoid_twin.devices.damiao.bus import CanLink
-from humanoid_twin.devices.damiao.motor import DM_J4340P, Motor, State
+from humanoid_twin.description.robot_config import DM_J4340P, MotorConfig, RobotConfig
+from humanoid_twin.devices import hipnuc
+from humanoid_twin.devices.damiao.bus import MotorBus
+from humanoid_twin.devices.damiao.motor import Motor, State
+from humanoid_twin.simulation.body import ImuReading
 
 ROTOR_ANGLE = 0.25
 
@@ -46,14 +47,15 @@ def test_motor_driver_controls_the_emulated_motor(vcan):
     pytest.importorskip("motors_py")
     config = RobotConfig((MotorConfig(1, "can0", DM_J4340P, 1.0, 0.0, 0),), 16, (0, 0, 0, 0))
     motor = Motor(DM_J4340P)
-    link = CanLink(config, [motor], {"can0": vcan})
-    _, responder = link.responders[("can0", 1)]
+    bus = MotorBus(config, [motor], {"can0": vcan})
+    responder = bus.responder("can0", 1)
     states = []
     stop = threading.Event()
 
     def serve():
         while not stop.is_set():
-            link.service(np.array([ROTOR_ANGLE]), np.zeros(1), np.zeros(1))
+            motor.drive(ROTOR_ANGLE, 0.0)
+            bus.update(0.0)
             if not states or states[-1] != motor.state:
                 states.append(motor.state)
             time.sleep(0.001)
@@ -65,7 +67,7 @@ def test_motor_driver_controls_the_emulated_motor(vcan):
     finally:
         stop.set()
         thread.join()
-        link.close()
+        bus.close()
     result = json.loads(out.stdout.splitlines()[-1])
 
     # The driver keeps only error states from the replies, so 0 means no error.
@@ -97,13 +99,13 @@ def test_imu_driver_reads_the_emulated_imu(tmp_path):
     quat = np.array([0.9659258, 0.0, 0.258819, 0.0])
     gyro = np.array([0.1, -0.2, 0.3])
     acc = np.array([0.5, 0.0, 9.8])
-    port = imu.Imu(tmp_path / "ttyIMU")
+    port = hipnuc.ImuPort(tmp_path / "ttyIMU", body=None)
     stop = threading.Event()
 
     def stream():
         while not stop.is_set():
-            port.send(quat, gyro, acc, time.monotonic())
-            time.sleep(1 / imu.RATE)
+            port.send(ImuReading(quat, gyro, acc), time.monotonic())
+            time.sleep(1 / hipnuc.RATE)
 
     thread = threading.Thread(target=stream)
     thread.start()
