@@ -116,16 +116,25 @@ def view() -> None:
 @click.option("--policy", default="default", show_default=True, help="Policy configuration of roboparty_deploy.")
 @click.option("--verbose", is_flag=True, help="Show the whole log of the container.")
 def robot(policy: str, verbose: bool) -> None:
-    """Run the robot software, which drives the running twin, until Ctrl+C."""
+    """Run the robot software, which drives the running twin, until it ends or Ctrl+C.
+
+    The robot computer that runs it starts first if it is off, and keeps
+    running afterwards. humanoid-twin stop switches it off.
+    """
     if _running_pid() is None:
         raise click.ClickException("no twin is running; start it with humanoid-twin run")
     with IPRoute() as ip:
         missing = [bus for bus, exists in can_interfaces.present(ip, ["can0", "can1", "can2", "can3"]).items() if not exists]
     if missing:
         raise click.ClickException(f"{', '.join(missing)} missing; create the buses with humanoid-twin can up")
-    imu = (CACHE / "ttyIMU").resolve()
+    try:
+        robot_software.switch_on((CACHE / "ttyIMU").resolve())
+    except RuntimeError as e:
+        raise click.ClickException(f"the robot computer did not start: {e}") from e
+    if robot_software.software_running():
+        raise click.ClickException("the robot software already runs")
     process = subprocess.Popen(
-        robot_software.command(imu, policy), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        robot_software.software(policy), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
     )
     try:
         for line in process.stdout:
@@ -133,10 +142,10 @@ def robot(policy: str, verbose: bool) -> None:
             if shown:
                 click.echo(shown)
     except KeyboardInterrupt:
-        pass
+        robot_software.stop_software()
     finally:
-        subprocess.run([*robot_software.docker(), "stop", "-t", "3", robot_software.CONTAINER], capture_output=True)
         process.wait()
+    click.echo("robot software stopped")
 
 
 @functools.cache
@@ -178,7 +187,9 @@ def pad() -> None:
 @main.command()
 @click.option("--timeout", default=10.0, show_default=True, help="Seconds to wait for the twin to exit.")
 def stop(timeout: float) -> None:
-    """Stop the running twin."""
+    """Stop the running twin and switch off the robot computer."""
+    if robot_software.switch_off():
+        click.echo("switched off the robot computer")
     pid = _running_pid()
     if pid is None:
         click.echo("no twin is running")
@@ -189,7 +200,7 @@ def stop(timeout: float) -> None:
         if time.monotonic() > deadline:
             raise click.ClickException(f"process {pid} did not stop within {timeout} s")
         time.sleep(0.1)
-    click.echo(f"stopped process {pid}")
+    click.echo(f"stopped the twin, process {pid}")
 
 
 @main.group()

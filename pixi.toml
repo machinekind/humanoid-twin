@@ -25,7 +25,7 @@ twin = { cmd = "humanoid-twin run", depends-on = ["_model", "_config"], descript
 view = { cmd = "humanoid-twin view", depends-on = ["_model"], description = "Show the running twin" }
 robot = { cmd = "humanoid-twin robot", depends-on = ["_robot-image"], description = "Run the robot software, which drives the twin" }
 pad = { cmd = "humanoid-twin pad", description = "Drive a virtual gamepad with keys in the terminal" }
-stop = { cmd = "humanoid-twin stop", description = "Stop the running twin" }
+stop = { cmd = "humanoid-twin stop", description = "Stop the twin and switch off the robot computer" }
 can-up = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can up", depends-on = ["_config"], description = "Create the virtual CAN buses (sudo)" }
 can-down = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can down", depends-on = ["_config"], description = "Remove the virtual CAN buses (sudo)" }
 test = { cmd = "pytest", description = "Run the quick tests" }
