@@ -19,4 +19,7 @@ humanoid-twin = { path = ".", editable = true }
 model = { cmd = "bash scripts/build-model.sh", description = "Build the robot model with humanoid-lab" }
 config = { cmd = "bash scripts/fetch-robot-config.sh", description = "Download robot.yaml of roboparty_deploy" }
 view = { cmd = "python -m humanoid_twin.view", depends-on = ["model", "config"], description = "Open the robot in the MuJoCo viewer" }
+twin = { cmd = "python -m humanoid_twin", depends-on = ["model", "config"], description = "Run the twin with its motors on CAN" }
 test = { cmd = "pytest", description = "Run the tests" }
+test-can = { cmd = "unshare -rn pytest tests/test_can_bus.py", description = "Run the CAN tests in a network namespace of their own" }
+

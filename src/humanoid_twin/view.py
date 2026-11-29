@@ -17,7 +17,7 @@ def main() -> None:
     targets = twin.map.motor_targets(twin.joint_state()[0])
     for motor, config, target in zip(twin.motors, twin.config.motors, targets):
         motor.command = MitCommand(position=target, kp=config.kp, kd=config.kd)
-        motor.enabled = True
+        motor.enable()
     twin.run()
 
 

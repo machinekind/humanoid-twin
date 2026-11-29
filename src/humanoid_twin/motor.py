@@ -1,6 +1,7 @@
 """A Damiao motor in MIT mode."""
 
 from dataclasses import dataclass, field
+from enum import IntEnum
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,20 @@ DM_J10010L = MotorModel("DM-J10010L", 12.5, 25.0, 200.0, 500.0, 5.0, 120.0)
 MODELS = (DM_J4340P, DM_J10010L)
 
 
+class State(IntEnum):
+    """The motor state that every reply carries. An error disables the motor."""
+
+    DISABLED = 0x0
+    ENABLED = 0x1
+    OVERVOLTAGE = 0x8
+    UNDERVOLTAGE = 0x9
+    OVERCURRENT = 0xA
+    DRIVER_OVERHEATING = 0xB
+    COIL_OVERHEATING = 0xC
+    LOST_COMMUNICATION = 0xD
+    OVERLOAD = 0xE
+
+
 @dataclass
 class MitCommand:
     position: float = 0.0
@@ -34,14 +49,37 @@ class MitCommand:
 
 @dataclass
 class Motor:
-    model: MotorModel
-    enabled: bool = False
-    command: MitCommand = field(default_factory=MitCommand)
+    """A motor. Angles are of the rotor and include the motor's own zero."""
 
-    def torque(self, angle: float, velocity: float) -> float:
-        """Torque for the motor angle and velocity under the last command."""
-        if not self.enabled:
+    model: MotorModel
+    state: State = State.DISABLED
+    command: MitCommand = field(default_factory=MitCommand)
+    zero: float = 0.0
+
+    def enable(self) -> None:
+        if self.state == State.DISABLED:
+            self.state = State.ENABLED
+
+    def disable(self) -> None:
+        if self.state == State.ENABLED:
+            self.state = State.DISABLED
+
+    def clear_error(self) -> None:
+        if self.state not in (State.DISABLED, State.ENABLED):
+            self.state = State.DISABLED
+
+    def set_zero(self, rotor_angle: float) -> None:
+        """Make the current rotor angle read as zero."""
+        self.zero = rotor_angle
+
+    def angle(self, rotor_angle: float) -> float:
+        """The angle the motor reports."""
+        return rotor_angle - self.zero
+
+    def torque(self, rotor_angle: float, velocity: float) -> float:
+        """Torque for the rotor angle and velocity under the last command."""
+        if self.state != State.ENABLED:
             return 0.0
         c = self.command
-        tau = c.kp * (c.position - angle) + c.kd * (c.velocity - velocity) + c.torque
+        tau = c.kp * (c.position - self.angle(rotor_angle)) + c.kd * (c.velocity - velocity) + c.torque
         return min(max(tau, -self.model.peak_torque), self.model.peak_torque)

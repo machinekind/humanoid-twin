@@ -27,19 +27,28 @@ class Twin:
         joints = model.actuator_trnid[:, 0]
         self._qpos = model.jnt_qposadr[joints]
         self._qvel = model.jnt_dofadr[joints]
+        n = len(self.motors)
+        self.rotor_angle = np.zeros(n)
+        self.motor_velocity = np.zeros(n)
+        self.motor_torque = np.zeros(n)
 
     def joint_state(self) -> tuple[np.ndarray, np.ndarray]:
         return self.data.qpos[self._qpos], self.data.qvel[self._qvel]
 
     def step(self) -> None:
         """Apply the motor torques for the current state and advance one time step."""
-        angle, velocity = self.map.motor_state(*self.joint_state())
-        torque = np.array([m.torque(a, v) for m, a, v in zip(self.motors, angle, velocity)])
-        self.data.ctrl[:] = self.map.joint_torque(torque)
+        self.rotor_angle, self.motor_velocity = self.map.motor_state(*self.joint_state())
+        self.motor_torque = np.array(
+            [m.torque(a, v) for m, a, v in zip(self.motors, self.rotor_angle, self.motor_velocity)]
+        )
+        self.data.ctrl[:] = self.map.joint_torque(self.motor_torque)
         mujoco.mj_step(self.model, self.data)
 
-    def run(self) -> None:
-        """Run in real time in the viewer until the window closes."""
+    def run(self, link=None) -> None:
+        """Run in real time in the viewer until the window closes.
+
+        link, a CanLink, answers the motor frames before every time step.
+        """
         with mujoco.viewer.launch_passive(self.model, self.data) as viewer:
             start = time.perf_counter() - self.data.time
             next_sync = 0.0
@@ -50,6 +59,8 @@ class Twin:
                     now = self.data.time
                 with viewer.lock():
                     while self.data.time < now:
+                        if link is not None:
+                            link.service(self.rotor_angle, self.motor_velocity, self.motor_torque)
                         self.step()
                 if now >= next_sync:
                     viewer.sync()

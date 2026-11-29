@@ -3,18 +3,21 @@
 A virtual twin of [Czesio](https://github.com/machinekind/humanoid), a
 humanoid based on Roboto Origin. The robot software, `roboparty_deploy`, runs
 unchanged against a MuJoCo simulation. The twin emulates the Damiao motors on
-the virtual CAN buses `vcan0` to `vcan3` and the IMU on a pseudo-terminal. A
-policy is then tested through the same drivers, threads, gamepad and safety
-checks as on the robot.
+virtual CAN buses and the IMU on a pseudo-terminal. A policy is then tested
+through the same drivers, threads, gamepad and safety checks as on the robot.
 
 ## Run
 
 ```bash
-pixi run view
+sudo scripts/can.sh up
+pixi run twin
 ```
 
-The viewer shows the robot model built by
-[`humanoid-lab`](https://github.com/machinekind/humanoid-lab).
+The robot software finds its motors on `can0` to `can3`. The robot model comes
+from [`humanoid-lab`](https://github.com/machinekind/humanoid-lab).
+
+`pixi run view` shows the twin without the robot software, its motors holding
+the home pose.
 
 ## Licence
 
