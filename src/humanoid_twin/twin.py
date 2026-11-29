@@ -38,7 +38,9 @@ class Twin:
 
     def imu_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Orientation, angular velocity and specific force at the IMU site."""
-        return tuple(self.data.sensor(name).data.copy() for name in ("imu_quat", "imu_gyro", "imu_acc"))
+        return tuple(
+            self.data.sensor(name).data.copy() for name in ("orientation", "angular-velocity", "linear-acceleration")
+        )
 
     def step(self) -> None:
         """Apply the motor torques for the current state and advance one time step."""

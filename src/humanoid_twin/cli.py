@@ -26,7 +26,7 @@ STATE_FILE = CACHE / "twin.state"
 robot_yaml_option = click.option(
     "--robot-yaml",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    default=CACHE / "robot.yaml",
+    default=twin_model.ROBOTO_ORIGIN / "modules/roboparty_deploy/src/inference/robots/rpo/robot.yaml",
     show_default=True,
     help="robot.yaml of roboparty_deploy.",
 )

@@ -39,8 +39,9 @@ protocol, as foot, kitty, Ghostty and Alacritty do. The pad needs write access
 to `/dev/uinput`, which `sudo chown $USER /dev/uinput` grants until the next
 reboot. `pixi run stop` stops the twin and switches off the robot computer.
 
-The robot model comes from
-[`humanoid-lab`](https://github.com/machinekind/humanoid-lab).
+The robot model is RoboParty's `rpo.xml`, from the
+[`roboto_origin`](https://github.com/Roboparty/roboto_origin) revision that
+[Czesio](https://github.com/machinekind/humanoid) pins.
 
 ## Licence
 

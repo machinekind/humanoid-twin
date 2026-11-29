@@ -2,7 +2,7 @@
 .pixi/*
 !.pixi/config.toml
 
-# Robot model built from humanoid-lab
+# Robot model, robot.yaml, drivers and builds
 .cache/
 
 # Python
