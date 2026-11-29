@@ -9,3 +9,8 @@ version = "0.1.0"
 python = ">=3.14.10,<3.15"
 mujoco = ">=3.17.0,<4"
 numpy = ">=2.5.5,<3"
+pyyaml = ">=6.0.3,<7"
+
+[tasks]
+model = { cmd = "bash scripts/build-model.sh", description = "Build the robot model with humanoid-lab" }
+view = { cmd = "python -m humanoid_twin.view", depends-on = ["model"], description = "Open the robot in the MuJoCo viewer" }
