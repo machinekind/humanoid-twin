@@ -9,7 +9,7 @@ import mujoco
 import mujoco.viewer
 import numpy as np
 
-from humanoid_twin.model import BASE_BODY
+from humanoid_twin.description.model import BASE_BODY
 from humanoid_twin.shared import SharedState
 
 PERIOD = 1 / 60

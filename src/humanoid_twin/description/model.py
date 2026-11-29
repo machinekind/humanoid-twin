@@ -4,8 +4,8 @@ from pathlib import Path
 
 import mujoco
 
-ROBOTO_ORIGIN = Path(__file__).resolve().parents[2] / ".cache/roboto_origin"
-RPO_XML = ROBOTO_ORIGIN / "modules/rpo_description/mjcf/rpo.xml"
+from humanoid_twin.paths import RPO_XML
+
 BASE_BODY = "base_link"
 HARNESS = "harness"
 # The default pose of roboparty_deploy, with the soles 3 mm above the floor.

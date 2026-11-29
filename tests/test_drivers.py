@@ -15,10 +15,10 @@ import time
 import numpy as np
 import pytest
 
-from humanoid_twin import imu
-from humanoid_twin.can_bus import CanLink
-from humanoid_twin.joints import MotorConfig, RobotConfig
-from humanoid_twin.motor import DM_J4340P, Motor, State
+from humanoid_twin.description.robot_config import MotorConfig, RobotConfig
+from humanoid_twin.devices import hipnuc as imu
+from humanoid_twin.devices.damiao.bus import CanLink
+from humanoid_twin.devices.damiao.motor import DM_J4340P, Motor, State
 
 ROTOR_ANGLE = 0.25
 

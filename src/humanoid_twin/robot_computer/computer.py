@@ -18,11 +18,13 @@ import subprocess
 import time
 from pathlib import Path
 
+from humanoid_twin.paths import CACHE
+
 IMAGE = "humanoid-twin-robot:humble"
 CONTAINER = "humanoid-twin-robot"
 IMU = "/dev/ttyUSB0"
 SESSION = "/tmp/robot-software.pid"
-HEARTBEAT = Path(__file__).resolve().parents[2] / ".cache/robot-computer/alive"
+HEARTBEAT = CACHE / "robot-computer/alive"
 SHARED = "/run/humanoid-twin"  # where HEARTBEAT's directory is in the container
 STALE = 3.0  # seconds after which a heartbeat that stopped means the computer is off
 

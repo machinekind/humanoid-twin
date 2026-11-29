@@ -5,9 +5,10 @@ import time
 import mujoco
 import numpy as np
 
-from humanoid_twin import events as events_module, imu as imu_module
-from humanoid_twin.joints import JointMap, RobotConfig
-from humanoid_twin.motor import Motor
+from humanoid_twin import events as events_module
+from humanoid_twin.description.robot_config import JointMap, RobotConfig
+from humanoid_twin.devices import hipnuc as imu_module
+from humanoid_twin.devices.damiao.motor import Motor
 
 # The simulation clock restarts from the wall clock when it falls further
 # behind, for example after a slow step.

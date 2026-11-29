@@ -2,9 +2,9 @@
 
 import can
 
-from humanoid_twin.damiao import REGISTER_ID, Responder, register_target
-from humanoid_twin.joints import RobotConfig
-from humanoid_twin.motor import Motor
+from humanoid_twin.description.robot_config import RobotConfig
+from humanoid_twin.devices.damiao.motor import Motor
+from humanoid_twin.devices.damiao.protocol import REGISTER_ID, Responder, register_target
 
 
 class CanLink:

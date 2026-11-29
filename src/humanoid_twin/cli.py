@@ -12,21 +12,25 @@ import click
 import mujoco
 from pyroute2 import IPRoute
 
-from humanoid_twin import can_interfaces, joints, model as twin_model, robot as robot_software, viewer
-from humanoid_twin.can_bus import CanLink
+from humanoid_twin import paths, viewer
+from humanoid_twin.description import model as twin_model
+from humanoid_twin.description import robot_config as joints
+from humanoid_twin.devices import vcan as can_interfaces
+from humanoid_twin.devices.damiao.bus import CanLink
+from humanoid_twin.devices.hipnuc import Imu
 from humanoid_twin.events import Events
-from humanoid_twin.imu import Imu
+from humanoid_twin.robot_computer import computer as robot_software
 from humanoid_twin.shared import SharedState
-from humanoid_twin.twin import Twin
+from humanoid_twin.simulation.twin import Twin
 
-CACHE = Path(__file__).resolve().parents[2] / ".cache"
+CACHE = paths.CACHE
 PID_FILE = CACHE / "twin.pid"
 STATE_FILE = CACHE / "twin.state"
 
 robot_yaml_option = click.option(
     "--robot-yaml",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    default=twin_model.ROBOTO_ORIGIN / "modules/roboparty_deploy/src/inference/robots/rpo/robot.yaml",
+    default=paths.ROBOT_YAML,
     show_default=True,
     help="robot.yaml of roboparty_deploy.",
 )
@@ -175,7 +179,8 @@ def _switch_harness() -> str:
 @main.command()
 def pad() -> None:
     """Drive a virtual gamepad with keys held in this terminal, until Esc or Ctrl+C."""
-    from humanoid_twin import keyboard, pad as virtual_pad
+    from humanoid_twin.pad import gamepad as virtual_pad
+    from humanoid_twin.pad import keyboard
 
     if not virtual_pad.accessible():
         raise click.ClickException(

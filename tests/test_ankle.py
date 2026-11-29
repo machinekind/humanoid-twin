@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from humanoid_twin.ankle import Linkage, _rot_x, _rot_y
+from humanoid_twin.description.ankle import Linkage, _rot_x, _rot_y
 
 POSES = [(p, r) for p in np.linspace(-0.6, 0.6, 7) for r in np.linspace(-0.2, 0.2, 5)]
 

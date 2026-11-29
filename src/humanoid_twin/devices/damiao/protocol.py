@@ -10,7 +10,7 @@ linearly over the range and truncated, as the roboparty_deploy driver does.
 import struct
 from dataclasses import dataclass
 
-from humanoid_twin.motor import MitCommand, Motor, MotorModel, State
+from humanoid_twin.devices.damiao.motor import MitCommand, Motor, MotorModel, State
 
 REGISTER_ID = 0x7FF
 FIXED_PREFIX = b"\xff" * 7

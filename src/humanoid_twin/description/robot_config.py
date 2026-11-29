@@ -13,8 +13,8 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from humanoid_twin.ankle import Linkage
-from humanoid_twin.motor import MODELS, MotorModel
+from humanoid_twin.description.ankle import Linkage
+from humanoid_twin.devices.damiao.motor import MODELS, MotorModel
 
 
 @dataclass(frozen=True)

@@ -16,7 +16,7 @@ import tty
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from humanoid_twin.pad import Pad
+from humanoid_twin.pad.gamepad import Pad
 
 HELP = "hold:  X A B Y  buttons   arrows  walk, Shift faster   Q E  turn   H  harness   Esc or Ctrl+C  quit"
 SUPPORTED = "kitty, foot, Ghostty, Alacritty or WezTerm with enable_kitty_keyboard"
