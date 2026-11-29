@@ -4,7 +4,6 @@ import contextlib
 import functools
 import os
 import signal
-import subprocess
 
 import click
 from pyroute2 import IPRoute
@@ -18,7 +17,9 @@ from humanoid_twin.devices.damiao.motor import Motor
 from humanoid_twin.devices.hipnuc import Imu
 from humanoid_twin.devices.pty import PseudoTerminal
 from humanoid_twin.events import HardwareEvents
-from humanoid_twin.robot_computer import computer as robot_software
+from humanoid_twin.robot_computer import log
+from humanoid_twin.robot_computer.computer import RobotComputer
+from humanoid_twin.robot_computer.software import RobotSoftware
 from humanoid_twin.session import Session, Sharing, TwinAlreadyRunning, TwinNotRunning
 from humanoid_twin.simulation.actuation import Actuation
 from humanoid_twin.simulation.body import Body
@@ -44,7 +45,7 @@ def run() -> None:
         hosting = SESSION.host(model)
         with hosting as state, MotorBus.open(config, motors) as bus, PseudoTerminal(SESSION.imu_link) as imu_port:
             click.echo(f"IMU on {imu_port.path}")
-            events = HardwareEvents(click.echo, body, motors, bus, robot_software.computer_on)
+            events = HardwareEvents(click.echo, body, motors, bus, RobotComputer().is_on)
             loop = RealTimeLoop(twin, [bus, Imu(imu_port, body), Sharing(state, body), events])
             signal.signal(signal.SIGTERM, lambda *_: loop.stop())
             with contextlib.suppress(KeyboardInterrupt):
@@ -69,7 +70,7 @@ def _attach(model):
 
 @main.command()
 @click.option("--policy", default="default", show_default=True, help="Policy configuration of roboparty_deploy.")
-@click.option("--verbose", is_flag=True, help="Show the whole log of the container.")
+@click.option("--verbose", is_flag=True, help="Show the whole log of the robot software.")
 def robot(policy: str, verbose: bool) -> None:
     """Run the robot computer with the robot software, which drives the running twin, until Ctrl+C.
 
@@ -78,37 +79,38 @@ def robot(policy: str, verbose: bool) -> None:
     """
     if SESSION.running_pid() is None:
         raise click.ClickException("no twin is running; start it with humanoid-twin run")
-    with IPRoute() as ip:
-        missing = [bus for bus, exists in can_interfaces.present(ip, ["can0", "can1", "can2", "can3"]).items() if not exists]
-    if missing:
-        raise click.ClickException(f"{', '.join(missing)} missing; create the buses with humanoid-twin can up")
+    _require_buses()
+    computer = RobotComputer()
+    software = RobotSoftware(computer, policy)
     try:
-        robot_software.switch_on(SESSION.imu_link.resolve())
+        computer.switch_on(SESSION.imu_link.resolve())
     except RuntimeError as e:
         raise click.ClickException(f"the robot computer did not start: {e}") from e
-    if robot_software.software_running():
+    if software.running():
         raise click.ClickException("the robot software already runs")
+
+    def show(line: str) -> None:
+        shown = line if verbose else log.event(line)
+        if shown:
+            click.echo(shown)
+
     try:
-        while True:
-            process = subprocess.Popen(
-                robot_software.software(policy), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
-            )
-            for line in process.stdout:
-                shown = line.rstrip() if verbose else robot_software.event(line)
-                if shown:
-                    click.echo(shown)
-            process.wait()
-            if not robot_software.computer_running():
-                click.echo("the robot computer was switched off")
-                return
-            click.echo("robot software stopped, starting it again")
+        software.supervise(show, on_restart=lambda: click.echo("robot software stopped, starting it again"))
+        click.echo("the robot computer was switched off")
     except KeyboardInterrupt:
         # pixi passes Ctrl+C on as a second SIGINT, which must not cut the shutdown short.
         signal.signal(signal.SIGINT, signal.SIG_IGN)
-        robot_software.stop_software()
-        process.wait()
-        robot_software.switch_off()
+        software.stop()
+        computer.switch_off()
         click.echo("switched off the robot computer")
+
+
+def _require_buses() -> None:
+    buses = robot_config.load(paths.ROBOT_YAML).buses
+    with IPRoute() as ip:
+        missing = [bus for bus, exists in can_interfaces.present(ip, buses).items() if not exists]
+    if missing:
+        raise click.ClickException(f"{', '.join(missing)} missing; create the buses with humanoid-twin can up")
 
 
 @functools.cache
@@ -150,7 +152,7 @@ def pad() -> None:
 @main.command()
 def stop() -> None:
     """Stop the running twin and switch off the robot computer."""
-    if robot_software.switch_off():
+    if RobotComputer().switch_off():
         click.echo("switched off the robot computer")
     try:
         pid = SESSION.stop(timeout=10.0)
