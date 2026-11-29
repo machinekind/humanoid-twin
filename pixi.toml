@@ -1,0 +1,11 @@
+[workspace]
+channels = ["conda-forge"]
+name = "humanoid-twin"
+license = "MIT"
+platforms = ["linux-64"]
+version = "0.1.0"
+
+[dependencies]
+python = ">=3.14.10,<3.15"
+mujoco = ">=3.17.0,<4"
+numpy = ">=2.5.5,<3"
