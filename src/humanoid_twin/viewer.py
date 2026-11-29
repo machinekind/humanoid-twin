@@ -1,5 +1,6 @@
 """A viewer of the running twin, in a process of its own."""
 
+import threading
 import time
 from collections.abc import Callable
 
@@ -10,6 +11,7 @@ import numpy as np
 from humanoid_twin.shared import SharedState
 
 PERIOD = 1 / 60
+CLOSE_TIMEOUT = 5.0
 
 
 def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], bool]) -> None:
@@ -17,9 +19,11 @@ def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], 
 
     The window opens with the scene alone. Tab and Shift+Tab show the side
     panels. Toggling an equality constraint, such as the harness, in the left
-    panel toggles it in the twin."""
+    panel toggles it in the twin.
+    """
     data = mujoco.MjData(model)
     shown = state.eq_active.copy()
+    before = set(threading.enumerate())
     with mujoco.viewer.launch_passive(model, data, show_left_ui=False, show_right_ui=False) as window:
         while window.is_running() and twin_running():
             with window.lock():
@@ -32,3 +36,7 @@ def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], 
                 mujoco.mj_forward(model, data)
             window.sync()
             time.sleep(PERIOD)
+    # The viewer renders in a daemon thread, which close() only asks to stop.
+    # Exiting the interpreter while it still renders crashes the process.
+    for thread in set(threading.enumerate()) - before:
+        thread.join(CLOSE_TIMEOUT)
