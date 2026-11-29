@@ -11,6 +11,7 @@ mujoco = ">=3.17.0,<4"
 numpy = ">=2.5.5,<3"
 pyyaml = ">=6.0.3,<7"
 pytest = ">=9.2.0,<10"
+pyroute2 = ">=0.9.5,<0.10"
 
 [pypi-dependencies]
 humanoid-twin = { path = ".", editable = true }
@@ -20,8 +21,11 @@ model = { cmd = "bash scripts/build-model.sh", description = "Build the robot mo
 config = { cmd = "bash scripts/fetch-robot-config.sh", description = "Download robot.yaml of roboparty_deploy" }
 view = { cmd = "python -m humanoid_twin.view", depends-on = ["model", "config"], description = "Open the robot in the MuJoCo viewer" }
 twin = { cmd = "python -m humanoid_twin", depends-on = ["model", "config"], description = "Run the twin with its motors on CAN" }
+can-up = { cmd = "sudo \"$CONDA_PREFIX/bin/python\" -m humanoid_twin.can_interfaces up", depends-on = ["config"], description = "Create the virtual CAN buses, as root" }
+can-down = { cmd = "sudo \"$CONDA_PREFIX/bin/python\" -m humanoid_twin.can_interfaces down", depends-on = ["config"], description = "Remove the virtual CAN buses, as root" }
+can-status = { cmd = "python -m humanoid_twin.can_interfaces status", depends-on = ["config"], description = "Show whether the virtual CAN buses exist" }
 test = { cmd = "pytest", description = "Run the tests" }
-test-can = { cmd = "unshare -rn pytest tests/test_can_bus.py", description = "Run the CAN tests in a network namespace of their own" }
+test-can = { cmd = "unshare -rn pytest tests/test_can_bus.py tests/test_can_interfaces.py", description = "Run the CAN tests as root in a network namespace of their own" }
 
 [feature.driver.dependencies]
 cmake = ">=4.5.1,<5"

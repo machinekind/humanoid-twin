@@ -8,10 +8,17 @@ through the same drivers, threads, gamepad and safety checks as on the robot.
 
 ## Run
 
+The twin needs Linux with the `vxcan` kernel module and `sudo`. Pixi installs
+everything else.
+
 ```bash
-sudo scripts/can.sh up
+pixi run can-up
 pixi run twin
 ```
+
+`can-up` asks for `sudo` and creates the virtual CAN buses. It refuses to
+touch interfaces that already exist. `pixi run can-down` removes the buses,
+and so does a reboot.
 
 The robot software finds its motors on `can0` to `can3`. Its IMU is the
 pseudo-terminal that `.cache/ttyIMU` points to, which takes the place of
