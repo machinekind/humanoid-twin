@@ -4,6 +4,7 @@ import threading
 import time
 from collections.abc import Callable
 
+import glfw
 import mujoco
 import mujoco.viewer
 import numpy as np
@@ -21,6 +22,9 @@ def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], 
     panels. Toggling an equality constraint, such as the harness, in the left
     panel toggles it in the twin.
     """
+    # On Wayland, GLFW otherwise loads the system libdecor, whose GTK plugin
+    # fails against the libraries of the Pixi environment.
+    glfw.init_hint(glfw.WAYLAND_LIBDECOR, glfw.WAYLAND_DISABLE_LIBDECOR)
     data = mujoco.MjData(model)
     shown = state.eq_active.copy()
     before = set(threading.enumerate())

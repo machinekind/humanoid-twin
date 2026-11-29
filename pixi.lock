@@ -2310,6 +2310,7 @@ packages:
   name: humanoid-twin
   requires_dist:
   - click>=8
+  - glfw>=2
   - mujoco>=3.17
   - numpy>=2
   - python-can>=4

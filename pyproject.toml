@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Virtual twin of the Czesio humanoid in MuJoCo"
 license = "MIT"
 requires-python = ">=3.12"
-dependencies = ["click>=8", "mujoco>=3.17", "numpy>=2", "python-can>=4", "pyroute2>=0.9", "pyyaml>=6"]
+dependencies = ["click>=8", "glfw>=2", "mujoco>=3.17", "numpy>=2", "python-can>=4", "pyroute2>=0.9", "pyyaml>=6"]
 
 [project.scripts]
 humanoid-twin = "humanoid_twin.cli:main"
