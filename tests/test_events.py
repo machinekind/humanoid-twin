@@ -12,7 +12,7 @@ def setup():
     twin = SimpleNamespace(motors=motors, data=SimpleNamespace(time=0.0, eq_active=np.array([1])))
     link = SimpleNamespace(responders={("can0", i): (i, Responder(i, m)) for i, m in enumerate(motors)})
     lines = []
-    return twin, link, Events(twin, link, lines.append), lines
+    return twin, link, Events(twin, link, lines.append, lambda: False), lines
 
 
 def test_a_state_is_reported_once_after_it_lasts_a_period():
@@ -21,7 +21,9 @@ def test_a_state_is_reported_once_after_it_lasts_a_period():
     assert lines == []
     events.check()
     events.check()
-    assert [line.split(" s  ", 1)[1] for line in lines] == ["motors: 3 disabled", "no MIT commands", "harness on"]
+    assert [line.split(" s  ", 1)[1] for line in lines] == [
+        "robot computer off", "motors: 3 disabled", "no MIT commands", "harness on"
+    ]
 
 
 def test_a_passing_state_is_not_reported():

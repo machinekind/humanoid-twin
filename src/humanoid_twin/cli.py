@@ -96,7 +96,7 @@ def run(robot_yaml: Path, imu: Path) -> None:
         port = Imu(imu)
         click.echo(f"IMU on {port.path}")
         try:
-            twin.run(link, port, state, Events(twin, link, click.echo))
+            twin.run(link, port, state, Events(twin, link, click.echo, robot_software.computer_on))
         finally:
             port.close()
             link.close()
