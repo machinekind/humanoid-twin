@@ -3,16 +3,20 @@
 Each motor turns a crank about the y axis. A rod joins the end of the crank to
 a point on the foot. The foot rotates in pitch about y and then in roll
 about x. Lengths are in millimetres and angles in radians. At zero pitch and
-roll both motor angles are zero.
+roll both motor angles are zero. The dimensions are those of the linkage
+model in decouple_rpo.hpp of roboparty_deploy.
 """
 
 from dataclasses import dataclass
 
 import numpy as np
 
-CRANK = 20.0
-SPACING = 42.35
-STEP = 1e-6
+CRANK = 20.0  # from the motor axis to the rod joint
+LONG_ROD = 180.0  # also the height of the long-rod motor axis above the ankle
+SHORT_ROD = 110.0  # also the height of the short-rod motor axis above the ankle
+FOOT_LEVER = 20.0  # from the ankle to the rod joints on the foot, along x
+SPACING = 42.35  # from the middle of the leg to the plane of the rods, along y
+STEP = 1e-6  # of the central differences of the Jacobian
 
 
 @dataclass(frozen=True)
@@ -26,16 +30,16 @@ class Rod:
 def _rods(side: float) -> tuple[Rod, Rod]:
     y = side * SPACING
     long = Rod(
-        axis=np.array([0.0, y, 180.0]),
-        crank_end=np.array([-CRANK, y, 180.0]),
-        foot_point=np.array([-20.0, y, 0.0]),
-        length=180.0,
+        axis=np.array([0.0, y, LONG_ROD]),
+        crank_end=np.array([-CRANK, y, LONG_ROD]),
+        foot_point=np.array([-FOOT_LEVER, y, 0.0]),
+        length=LONG_ROD,
     )
     short = Rod(
-        axis=np.array([0.0, y, 110.0]),
-        crank_end=np.array([CRANK, y, 110.0]),
-        foot_point=np.array([20.0, y, 0.0]),
-        length=110.0,
+        axis=np.array([0.0, y, SHORT_ROD]),
+        crank_end=np.array([CRANK, y, SHORT_ROD]),
+        foot_point=np.array([FOOT_LEVER, y, 0.0]),
+        length=SHORT_ROD,
     )
     return long, short
 
