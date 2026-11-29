@@ -12,6 +12,7 @@ from pyroute2 import IPRoute
 
 from humanoid_twin import can_interfaces, joints, model as twin_model, viewer
 from humanoid_twin.can_bus import CanLink
+from humanoid_twin.events import Events
 from humanoid_twin.imu import Imu
 from humanoid_twin.shared import SharedState
 from humanoid_twin.twin import Twin
@@ -93,7 +94,7 @@ def run(robot_yaml: Path, imu: Path) -> None:
         port = Imu(imu)
         click.echo(f"IMU on {port.path}")
         try:
-            twin.run(link, port, state)
+            twin.run(link, port, state, Events(twin, link, click.echo))
         finally:
             port.close()
             link.close()

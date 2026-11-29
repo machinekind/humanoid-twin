@@ -5,7 +5,7 @@ import time
 import mujoco
 import numpy as np
 
-from humanoid_twin import imu as imu_module
+from humanoid_twin import events as events_module, imu as imu_module
 from humanoid_twin.joints import JointMap, RobotConfig
 from humanoid_twin.motor import Motor
 
@@ -49,16 +49,18 @@ class Twin:
         self.data.ctrl[:] = self.map.joint_torque(self.motor_torque)
         mujoco.mj_step(self.model, self.data)
 
-    def run(self, link=None, imu=None, state=None) -> None:
+    def run(self, link=None, imu=None, state=None, events=None) -> None:
         """Run in real time until Ctrl+C or until stopping is set.
 
         link, a CanLink, answers the motor frames before every time step. imu,
         an Imu, sends the IMU readings at the rate of the IMU. state, a
         SharedState, receives the joint positions for viewers and gives the
-        equality constraints they switch.
+        equality constraints they switch. events, an Events, reports changes
+        in the hardware.
         """
         start = time.perf_counter() - self.data.time
         imu_tick = -1
+        events_tick = -1
         try:
             while not self.stopping:
                 now = time.perf_counter() - start
@@ -75,6 +77,10 @@ class Twin:
                     if imu is not None and tick != imu_tick:
                         imu.send(*self.imu_state(), self.data.time)
                         imu_tick = tick
+                    tick = int(self.data.time / events_module.PERIOD + 1e-9)
+                    if events is not None and tick != events_tick:
+                        events.check()
+                        events_tick = tick
                 if state is not None:
                     state.qpos[:] = self.data.qpos
                     state.time[0] = self.data.time

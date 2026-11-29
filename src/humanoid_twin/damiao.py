@@ -85,6 +85,7 @@ class Responder:
         self.can_id = can_id
         self.motor = motor
         self.registers: dict[int, bytes] = {}
+        self.commands = 0  # MIT commands received
 
     def handle(self, frame_id: int, data: bytes, rotor_angle: float, velocity: float, torque: float) -> bytes | None:
         """Act on a frame and return the reply, or None for a request it does not know."""
@@ -106,5 +107,6 @@ class Responder:
             }[data[7]]()
         else:
             m.command = decode_command(data, m.model)
+            self.commands += 1
         status = Status(self.can_id, m.state, m.angle(rotor_angle), velocity, torque)
         return encode_status(status, m.model)
