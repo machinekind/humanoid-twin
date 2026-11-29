@@ -17,6 +17,9 @@ from humanoid_twin.devices.damiao.motor import Motor
 from humanoid_twin.devices.hipnuc import Imu
 from humanoid_twin.devices.pty import PseudoTerminal
 from humanoid_twin.events import HardwareEvents
+from humanoid_twin.pad import gamepad
+from humanoid_twin.pad.controller import Controller
+from humanoid_twin.pad.terminal import Terminal, UnsupportedTerminal
 from humanoid_twin.robot_computer import log
 from humanoid_twin.robot_computer.computer import RobotComputer
 from humanoid_twin.robot_computer.software import RobotSoftware
@@ -131,22 +134,17 @@ def _switch_harness() -> str:
 @main.command()
 def pad() -> None:
     """Drive a virtual gamepad with keys held in this terminal, until Esc or Ctrl+C."""
-    from humanoid_twin.pad import gamepad as virtual_pad
-    from humanoid_twin.pad import keyboard
-
-    if not virtual_pad.accessible():
+    if not gamepad.accessible():
         raise click.ClickException(
             "the pad needs write access to /dev/uinput; sudo chown $USER /dev/uinput grants it until the next reboot"
         )
-    device = virtual_pad.Pad()
     try:
-        keyboard.drive(device, _switch_harness)
-    except RuntimeError as e:
+        with gamepad.Gamepad() as device, Terminal() as terminal:
+            Controller(device, terminal, _switch_harness).run()
+    except UnsupportedTerminal as e:
         raise click.ClickException(str(e)) from e
     except KeyboardInterrupt:
         pass
-    finally:
-        device.close()
 
 
 @main.command()

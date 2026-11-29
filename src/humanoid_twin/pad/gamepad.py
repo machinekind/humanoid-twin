@@ -1,4 +1,4 @@
-"""A virtual gamepad that the keyboard drives.
+"""A virtual gamepad.
 
 The pad is a uinput device with the buttons and axes of an Xbox pad, in the
 order the Linux joystick interface gives them: A, B, X and Y are buttons 0
@@ -7,6 +7,7 @@ the robot software reads it like a real pad.
 """
 
 import os
+from dataclasses import dataclass
 
 from evdev import AbsInfo, UInput, ecodes
 
@@ -31,11 +32,23 @@ CAPABILITIES = {
 }
 
 
+@dataclass(frozen=True)
+class Motion:
+    """Forward, left and turn, each from -1 to 1."""
+
+    forward: float = 0.0
+    left: float = 0.0
+    turn: float = 0.0
+
+    def __str__(self) -> str:
+        return f"forward {self.forward:+.2f}   left {self.left:+.2f}   turn {self.turn:+.2f}"
+
+
 def accessible() -> bool:
     return os.access("/dev/uinput", os.W_OK)
 
 
-class Pad:
+class Gamepad:
     def __init__(self):
         self.device = UInput(CAPABILITIES, name="humanoid-twin pad", bustype=ecodes.BUS_USB)
 
@@ -43,17 +56,23 @@ class Pad:
         self.device.write(ecodes.EV_KEY, BUTTONS[name], int(pressed))
         self.device.syn()
 
-    def move(self, forward: float, left: float, turn: float) -> None:
-        """Set the right stick and the triggers, each from -1 to 1.
+    def move(self, motion: Motion) -> None:
+        """Set the right stick and the triggers.
 
         Pushing the stick forward or left gives negative axis values, as on a
         real pad. A positive turn, to the left, pulls LT, a negative one RT.
         """
-        self.device.write(ecodes.EV_ABS, ecodes.ABS_RY, round(-forward * STICK.max))
-        self.device.write(ecodes.EV_ABS, ecodes.ABS_RX, round(-left * STICK.max))
-        self.device.write(ecodes.EV_ABS, ecodes.ABS_Z, round(max(turn, 0.0) * TRIGGER.max))
-        self.device.write(ecodes.EV_ABS, ecodes.ABS_RZ, round(max(-turn, 0.0) * TRIGGER.max))
+        self.device.write(ecodes.EV_ABS, ecodes.ABS_RY, round(-motion.forward * STICK.max))
+        self.device.write(ecodes.EV_ABS, ecodes.ABS_RX, round(-motion.left * STICK.max))
+        self.device.write(ecodes.EV_ABS, ecodes.ABS_Z, round(max(motion.turn, 0.0) * TRIGGER.max))
+        self.device.write(ecodes.EV_ABS, ecodes.ABS_RZ, round(max(-motion.turn, 0.0) * TRIGGER.max))
         self.device.syn()
 
     def close(self) -> None:
         self.device.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
