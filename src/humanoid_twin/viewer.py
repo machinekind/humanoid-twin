@@ -14,11 +14,13 @@ PERIOD = 1 / 60
 
 def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], bool]) -> None:
     """Show the shared state until the window closes or the twin stops.
-    Toggling an equality constraint, such as the harness, in the viewer
-    toggles it in the twin."""
+
+    The window opens with the scene alone. Tab and Shift+Tab show the side
+    panels. Toggling an equality constraint, such as the harness, in the left
+    panel toggles it in the twin."""
     data = mujoco.MjData(model)
     shown = state.eq_active.copy()
-    with mujoco.viewer.launch_passive(model, data) as window:
+    with mujoco.viewer.launch_passive(model, data, show_left_ui=False, show_right_ui=False) as window:
         while window.is_running() and twin_running():
             with window.lock():
                 if not np.array_equal(data.eq_active, shown):

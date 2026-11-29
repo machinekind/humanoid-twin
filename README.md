@@ -25,8 +25,9 @@ The robot software opens the IMU at the pseudo-terminal that `.cache/ttyIMU`
 points to, in place of `/dev/ttyUSB0`. The robot model comes from
 [`humanoid-lab`](https://github.com/machinekind/humanoid-lab).
 
-`pixi run view` shows the running twin. Its Equality panel switches the
-harness that holds the robot. `pixi run stop` stops the twin.
+`pixi run view` shows the running twin. Tab opens the panel whose Equality
+section switches the harness that holds the robot. `pixi run stop` stops the
+twin.
 
 ## Licence
 
