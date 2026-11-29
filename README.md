@@ -26,7 +26,7 @@ points to, in place of `/dev/ttyUSB0`. The robot model comes from
 [`humanoid-lab`](https://github.com/machinekind/humanoid-lab).
 
 `pixi run view` shows the twin without the robot software, its motors holding
-the home pose.
+the home pose. `pixi run stop` closes a running twin.
 
 ## Licence
 

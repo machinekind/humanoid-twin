@@ -1,6 +1,9 @@
 """The humanoid-twin command."""
 
+import contextlib
 import os
+import signal
+import time
 from pathlib import Path
 
 import click
@@ -13,6 +16,7 @@ from humanoid_twin.imu import Imu
 from humanoid_twin.twin import Twin
 
 CACHE = Path(__file__).resolve().parents[2] / ".cache"
+PID_FILE = CACHE / "twin.pid"
 
 robot_yaml_option = click.option(
     "--robot-yaml",
@@ -34,6 +38,40 @@ def _twin(robot_yaml: Path) -> Twin:
     return twin
 
 
+def _running_pid() -> int | None:
+    """The process of the running twin, from the PID file."""
+    try:
+        pid = int(PID_FILE.read_text())
+        command = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except (FileNotFoundError, ValueError):
+        return None
+    return pid if b"humanoid" in command else None
+
+
+def _alive(pid: int) -> bool:
+    """Whether the process exists and has not exited, as a zombie has."""
+    try:
+        status = Path(f"/proc/{pid}/status").read_text()
+    except FileNotFoundError:
+        return False
+    return "State:\tZ" not in status
+
+
+@contextlib.contextmanager
+def _only_twin(twin: Twin):
+    """Record the twin in the PID file, and let SIGTERM stop it."""
+    pid = _running_pid()
+    if pid is not None:
+        raise click.ClickException(f"a twin already runs as process {pid}; stop it with humanoid-twin stop")
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PID_FILE.write_text(str(os.getpid()))
+    signal.signal(signal.SIGTERM, lambda *_: setattr(twin, "stopping", True))
+    try:
+        yield
+    finally:
+        PID_FILE.unlink(missing_ok=True)
+
+
 @main.command()
 @robot_yaml_option
 @click.option(
@@ -47,14 +85,15 @@ def _twin(robot_yaml: Path) -> Twin:
 def run(robot_yaml: Path, imu: Path, headless: bool) -> None:
     """Run the twin for the robot software to drive."""
     twin = _twin(robot_yaml)
-    link = CanLink(twin.config, twin.motors)
-    port = Imu(imu)
-    click.echo(f"IMU on {port.path}")
-    try:
-        twin.run(link, port, viewer=not headless)
-    finally:
-        port.close()
-        link.close()
+    with _only_twin(twin):
+        link = CanLink(twin.config, twin.motors)
+        port = Imu(imu)
+        click.echo(f"IMU on {port.path}")
+        try:
+            twin.run(link, port, viewer=not headless)
+        finally:
+            port.close()
+            link.close()
 
 
 @main.command()
@@ -63,7 +102,25 @@ def view(robot_yaml: Path) -> None:
     """Show the twin with its motors holding the home pose."""
     twin = _twin(robot_yaml)
     twin.hold(twin.joint_state()[0])
-    twin.run()
+    with _only_twin(twin):
+        twin.run()
+
+
+@main.command()
+@click.option("--timeout", default=10.0, show_default=True, help="Seconds to wait for the twin to exit.")
+def stop(timeout: float) -> None:
+    """Stop the running twin."""
+    pid = _running_pid()
+    if pid is None:
+        click.echo("no twin is running")
+        return
+    os.kill(pid, signal.SIGTERM)
+    deadline = time.monotonic() + timeout
+    while _alive(pid):
+        if time.monotonic() > deadline:
+            raise click.ClickException(f"process {pid} did not stop within {timeout} s")
+        time.sleep(0.1)
+    click.echo(f"stopped process {pid}")
 
 
 @main.group()

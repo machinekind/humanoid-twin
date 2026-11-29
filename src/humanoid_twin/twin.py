@@ -29,6 +29,8 @@ class Twin:
         joints = model.actuator_trnid[:, 0]
         self._qpos = model.jnt_qposadr[joints]
         self._qvel = model.jnt_dofadr[joints]
+        # Set from a signal handler to end run().
+        self.stopping = False
         n = len(self.motors)
         self.rotor_angle = np.zeros(n)
         self.motor_velocity = np.zeros(n)
@@ -58,19 +60,19 @@ class Twin:
         mujoco.mj_step(self.model, self.data)
 
     def run(self, link=None, imu=None, viewer: bool = True) -> None:
-        """Run in real time until the viewer closes, or until interrupted without one.
+        """Run in real time until the viewer closes, Ctrl+C or stopping is set.
 
         link, a CanLink, answers the motor frames before every time step. imu,
         an Imu, sends the IMU readings at the rate of the IMU.
         """
         if not viewer:
             try:
-                self._loop(link, imu, lambda: True, contextlib.nullcontext, lambda: None)
+                self._loop(link, imu, lambda: not self.stopping, contextlib.nullcontext, lambda: None)
             except KeyboardInterrupt:
                 pass
             return
         with mujoco.viewer.launch_passive(self.model, self.data) as window:
-            self._loop(link, imu, window.is_running, window.lock, window.sync)
+            self._loop(link, imu, lambda: window.is_running() and not self.stopping, window.lock, window.sync)
 
     def _loop(self, link, imu, running, lock, sync) -> None:
         start = time.perf_counter() - self.data.time

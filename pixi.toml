@@ -23,6 +23,7 @@ model = { cmd = "bash scripts/build-model.sh", description = "Build the robot mo
 config = { cmd = "bash scripts/fetch-robot-config.sh", description = "Download robot.yaml of roboparty_deploy" }
 view = { cmd = "humanoid-twin view", depends-on = ["model", "config"], description = "Open the robot in the MuJoCo viewer" }
 twin = { cmd = "humanoid-twin run", depends-on = ["model", "config"], description = "Run the twin with its motors on CAN" }
+stop = { cmd = "humanoid-twin stop", description = "Stop the running twin" }
 can-up = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can up", depends-on = ["config"], description = "Create the virtual CAN buses, as root" }
 can-down = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can down", depends-on = ["config"], description = "Remove the virtual CAN buses, as root" }
 can-status = { cmd = "humanoid-twin can status", depends-on = ["config"], description = "Show whether the virtual CAN buses exist" }
