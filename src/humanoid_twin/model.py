@@ -5,7 +5,7 @@ from pathlib import Path
 import mujoco
 
 LAB_MODEL = (
-    Path(__file__).resolve().parent.parent
+    Path(__file__).resolve().parents[2]
     / ".cache/humanoid-lab/robots/roboto_origin/mjx/deploy_pd.xml"
 )
 BASE_BODY = "base_link"
