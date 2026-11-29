@@ -10,13 +10,15 @@ import click
 import mujoco
 from pyroute2 import IPRoute
 
-from humanoid_twin import can_interfaces, joints, model as twin_model
+from humanoid_twin import can_interfaces, joints, model as twin_model, viewer
 from humanoid_twin.can_bus import CanLink
 from humanoid_twin.imu import Imu
+from humanoid_twin.shared import SharedState
 from humanoid_twin.twin import Twin
 
 CACHE = Path(__file__).resolve().parents[2] / ".cache"
 PID_FILE = CACHE / "twin.pid"
+STATE_FILE = CACHE / "twin.state"
 
 robot_yaml_option = click.option(
     "--robot-yaml",
@@ -81,29 +83,30 @@ def _only_twin(twin: Twin):
     show_default=True,
     help="Symlink to the pseudo-terminal of the IMU.",
 )
-@click.option("--headless", is_flag=True, help="Run without the viewer until Ctrl+C.")
-def run(robot_yaml: Path, imu: Path, headless: bool) -> None:
-    """Run the twin for the robot software to drive."""
+def run(robot_yaml: Path, imu: Path) -> None:
+    """Run the twin for the robot software to drive, until Ctrl+C or stop."""
     twin = _twin(robot_yaml)
     with _only_twin(twin):
+        state = SharedState(STATE_FILE, twin.model, create=True)
+        state.eq_active[:] = twin.data.eq_active
         link = CanLink(twin.config, twin.motors)
         port = Imu(imu)
         click.echo(f"IMU on {port.path}")
         try:
-            twin.run(link, port, viewer=not headless)
+            twin.run(link, port, state)
         finally:
             port.close()
             link.close()
+            STATE_FILE.unlink(missing_ok=True)
 
 
 @main.command()
-@robot_yaml_option
-def view(robot_yaml: Path) -> None:
-    """Show the twin with its motors holding the home pose."""
-    twin = _twin(robot_yaml)
-    twin.hold(twin.joint_state()[0])
-    with _only_twin(twin):
-        twin.run()
+def view() -> None:
+    """Show the running twin."""
+    if _running_pid() is None:
+        raise click.ClickException("no twin is running; start it with humanoid-twin run")
+    model = twin_model.load()
+    viewer.watch(model, SharedState(STATE_FILE, model, create=False), lambda: _running_pid() is not None)
 
 
 @main.command()

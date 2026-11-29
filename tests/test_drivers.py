@@ -44,7 +44,7 @@ print(json.dumps(result))
 
 def test_motor_driver_controls_the_emulated_motor(vcan):
     pytest.importorskip("motors_py")
-    config = RobotConfig((MotorConfig(1, "can0", DM_J4340P, 1.0, 0.0, 0, 40.0, 2.0),), 16, (0, 0, 0, 0))
+    config = RobotConfig((MotorConfig(1, "can0", DM_J4340P, 1.0, 0.0, 0),), 16, (0, 0, 0, 0))
     motor = Motor(DM_J4340P)
     link = CanLink(config, [motor], {"can0": vcan})
     _, responder = link.responders[("can0", 1)]

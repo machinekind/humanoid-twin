@@ -1,0 +1,32 @@
+"""A viewer of the running twin, in a process of its own."""
+
+import time
+from collections.abc import Callable
+
+import mujoco
+import mujoco.viewer
+import numpy as np
+
+from humanoid_twin.shared import SharedState
+
+PERIOD = 1 / 60
+
+
+def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], bool]) -> None:
+    """Show the shared state until the window closes or the twin stops.
+    Toggling an equality constraint, such as the harness, in the viewer
+    toggles it in the twin."""
+    data = mujoco.MjData(model)
+    shown = state.eq_active.copy()
+    with mujoco.viewer.launch_passive(model, data) as window:
+        while window.is_running() and twin_running():
+            with window.lock():
+                if not np.array_equal(data.eq_active, shown):
+                    state.eq_active[:] = data.eq_active
+                shown = state.eq_active.copy()
+                data.eq_active[:] = shown
+                data.qpos[:] = state.qpos
+                data.time = state.time[0]
+                mujoco.mj_forward(model, data)
+            window.sync()
+            time.sleep(PERIOD)

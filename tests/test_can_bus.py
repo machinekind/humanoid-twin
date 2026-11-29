@@ -14,7 +14,7 @@ from humanoid_twin.motor import DM_J4340P, MitCommand, Motor, State
 
 
 def motor_config(can_id: int) -> MotorConfig:
-    return MotorConfig(can_id, "can0", DM_J4340P, 1.0, 0.0, can_id - 1, 40.0, 2.0)
+    return MotorConfig(can_id, "can0", DM_J4340P, 1.0, 0.0, can_id - 1)
 
 
 def test_link_answers_on_the_master_id(vcan):

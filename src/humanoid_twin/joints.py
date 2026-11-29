@@ -25,8 +25,6 @@ class MotorConfig:
     sign: float
     zero_offset: float
     joint: int
-    kp: float
-    kd: float
 
 
 @dataclass(frozen=True)
@@ -42,6 +40,7 @@ def load(path: Path) -> RobotConfig:
     m, r = cfg["motors"], cfg["robot"]
     buses = [bus for bus, n in zip(m["motor_interface"], m["motor_num"]) for _ in range(n)]
     joint_of_motor = {motor: joint for joint, motor in enumerate(r["urdf2motor"])}
+    n = len(m["motor_id"])
     motors = tuple(
         MotorConfig(
             can_id=m["motor_id"][i],
@@ -50,10 +49,8 @@ def load(path: Path) -> RobotConfig:
             sign=float(r["motor_sign"][i]),
             zero_offset=float(m["motor_zero_offset"][i]),
             joint=joint_of_motor[i],
-            kp=float(r["kp"][i]),
-            kd=float(r["kd"][i]),
         )
-        for i in range(len(m["motor_id"]))
+        for i in range(n)
     )
     return RobotConfig(
         motors=motors,
@@ -97,10 +94,6 @@ class JointMap:
             self._jacobians[i] = linkage.jacobian(*q[joints])
             velocity[motors] = self._jacobians[i] @ dq[joints]
         return self._sign * angle - self._offset, self._sign * velocity
-
-    def motor_targets(self, q: np.ndarray) -> np.ndarray:
-        """Motor target angles that hold the joint angles q."""
-        return self._sign * self._angles(q) - self._offset
 
     def joint_torque(self, motor_torque: np.ndarray) -> np.ndarray:
         """Joint torques that the motor torques produce."""

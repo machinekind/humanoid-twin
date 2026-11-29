@@ -20,7 +20,7 @@ humanoid-twin = { path = ".", editable = true }
 
 [tasks]
 twin = { cmd = "humanoid-twin run", depends-on = ["_model", "_config"], description = "Run the twin for the robot software" }
-view = { cmd = "humanoid-twin view", depends-on = ["_model", "_config"], description = "Show the twin holding the home pose" }
+view = { cmd = "humanoid-twin view", depends-on = ["_model"], description = "Show the running twin" }
 stop = { cmd = "humanoid-twin stop", description = "Stop the running twin" }
 can-up = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can up", depends-on = ["_config"], description = "Create the virtual CAN buses (sudo)" }
 can-down = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can down", depends-on = ["_config"], description = "Remove the virtual CAN buses (sudo)" }

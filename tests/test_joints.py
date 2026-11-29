@@ -16,8 +16,6 @@ ROBOT_YAML = {
         "motor_zero_offset": [0.0, 0.0, 0.0, 2.0, 0.0, 0.0],
     },
     "robot": {
-        "kp": [100.0, 40.0, 40.0, 100.0, 40.0, 40.0],
-        "kd": [3.3, 2.0, 2.0, 3.3, 2.0, 2.0],
         "motor_sign": [1, 1, 1, -1, -1, -1],
         "close_chain_motor_idx": [1, 2, 4, 5],
         "urdf2motor": [0, 1, 2, 3, 4, 5],
@@ -45,12 +43,6 @@ def test_sign_and_zero_offset(config):
     angle, velocity = joints.JointMap(config).motor_state(q, np.array([0, 0, 0, 0.3, 0, 0]))
     assert angle[3] == pytest.approx(-0.5 - 2.0)
     assert velocity[3] == pytest.approx(-0.3)
-
-
-def test_targets_match_state(config):
-    q = np.array([0.1, -0.2, 0.1, -0.3, -0.2, -0.1])
-    joint_map = joints.JointMap(config)
-    np.testing.assert_allclose(joint_map.motor_targets(q), joint_map.motor_state(q, np.zeros(6))[0])
 
 
 def test_motor_and_joint_power_agree(config):
