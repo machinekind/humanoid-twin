@@ -1,0 +1,176 @@
+"""Walk the robot through the whole chain, apart from any running twin.
+
+The twin and the robot computer share a network namespace of their own, with
+their own CAN buses, and the robot computer has no gamepad. A script in it
+presses X, A and B on /joy. Then the harness comes off and the robot walks
+forward at half speed. The run needs root for the namespace and saves frames
+of the walk in .cache/walk/.
+"""
+
+import contextlib
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import mujoco
+import numpy as np
+from PIL import Image
+
+from humanoid_twin import paths
+from humanoid_twin.description import model as body_model
+from humanoid_twin.robot_computer import docker
+from humanoid_twin.robot_computer.computer import IMAGE, RobotComputer
+from humanoid_twin.robot_computer.software import RobotSoftware
+from humanoid_twin.session import Session
+
+if TYPE_CHECKING:
+    from humanoid_twin.session import SharedState
+
+NETWORK = "humanoid-twin-walk-network"
+COMPUTER = "humanoid-twin-walk"
+CLI = Path(sys.executable).with_name("humanoid-twin")
+JOY = Path(__file__).with_name("joy.py")
+OUTPUT = paths.CACHE / "walk"
+WALK = 3.0  # seconds; longer walks can hit the ankle limit
+X, A, B = 2, 0, 1
+
+
+@contextlib.contextmanager
+def network() -> str:
+    """A container that only holds a network namespace, and its process."""
+    docker.run("rm", "-f", NETWORK)
+    started = docker.run("run", "-d", "--name", NETWORK, "--network", "none", "--entrypoint", "sleep", IMAGE, "inf")
+    if started.returncode != 0:
+        raise RuntimeError(started.stderr)
+    try:
+        yield docker.run("inspect", "-f", "{{.State.Pid}}", NETWORK).stdout.strip()
+    finally:
+        docker.run("rm", "-f", NETWORK)
+
+
+def in_network(process: str, root: Path, *command: str, as_user: bool = True) -> list[str]:
+    user = ["setpriv", f"--reuid={os.getuid()}", f"--regid={os.getgid()}", "--init-groups"] if as_user else []
+    return ["sudo", "nsenter", "-t", process, "-n", *user, "env", f"PIXI_PROJECT_ROOT={root}", *command]
+
+
+def wait_for(condition, timeout: float = 30.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not condition():
+        if time.monotonic() > deadline:
+            raise TimeoutError
+        time.sleep(0.2)
+
+
+class Recorder:
+    """Samples the time and positions of the body at 50 Hz."""
+
+    def __init__(self, state: SharedState):
+        self._state = state
+        self.rows = []
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._record)
+        self._thread.start()
+
+    def _record(self) -> None:
+        while not self._stop.wait(0.02):
+            self.rows.append([self._state.time, *self._state.pose()])
+
+    def stop(self) -> np.ndarray:
+        self._stop.set()
+        self._thread.join()
+        return np.array(self.rows)
+
+
+def press(computer: RobotComputer, *steps: str) -> None:
+    script = f"source /opt/ros/humble/setup.bash && python3 /tmp/joy.py {' '.join(steps)}"
+    subprocess.run(computer.exec("bash", "-c", script), capture_output=True, check=True)
+
+
+def walk(root: Path, process: str) -> tuple[np.ndarray, float, list[str]]:
+    """The recorded positions, the time the walk started and the log of the robot software."""
+    session = Session(root / ".cache")
+    subprocess.run(in_network(process, root, str(CLI), "can", "up", as_user=False), check=True, capture_output=True)
+    twin = subprocess.Popen(in_network(process, root, str(CLI), "run"), stdout=subprocess.DEVNULL)
+    computer = RobotComputer(
+        COMPUTER, network=f"container:{NETWORK}", gamepad=False, heartbeat=root / ".cache/robot-computer/alive"
+    )
+    log: list[str] = []
+    try:
+        wait_for(session.state_file.exists)
+        computer.switch_on(session.imu_link.resolve())
+        docker.run("cp", str(JOY), f"{COMPUTER}:/tmp/joy.py")
+        software = RobotSoftware(computer, "default", gamepad=False)
+        threading.Thread(target=software.supervise, args=(log.append, lambda: None), daemon=True).start()
+        wait_for(lambda: any("Press 'X'" in line for line in log), timeout=60.0)
+        state = session.attach(body_model.load())
+        recorder = Recorder(state)
+        press(computer, f"press:{X}:3", f"press:{A}:6", f"press:{B}:3")
+        state.harness = False
+        press(computer, "stick:0:2")
+        start = state.time
+        press(computer, f"stick:0.5:{WALK}", "stick:0:1")
+        return recorder.stop(), start, log
+    finally:
+        computer.switch_off()
+        twin.terminate()
+        twin.wait()
+
+
+def render(model: mujoco.MjModel, rows: np.ndarray, times: np.ndarray, path: Path) -> None:
+    data = mujoco.MjData(model)
+    renderer = mujoco.Renderer(model, 360, 480)
+    camera = mujoco.MjvCamera()
+    camera.distance, camera.azimuth, camera.elevation = 1.4, 60.0, -8.0
+    frames = []
+    for t in times:
+        data.qpos[:] = rows[np.searchsorted(rows[:, 0], t), 1:]
+        mujoco.mj_forward(model, data)
+        camera.lookat[:] = [data.qpos[0], data.qpos[1], 0.3]
+        renderer.update_scene(data, camera)
+        frames.append(renderer.render())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.vstack([np.hstack(frames[:5]), np.hstack(frames[5:])])).save(path)
+
+
+def foot_lift(model: mujoco.MjModel, rows: np.ndarray) -> float:
+    """The smaller of the heights the two feet rise to, in metres."""
+    data = mujoco.MjData(model)
+    feet = [model.body(f"{side}_ankle_roll_link").id for side in ("left", "right")]
+    heights = []
+    for row in rows:
+        data.qpos[:] = row[1:]
+        mujoco.mj_kinematics(model, data)
+        heights.append(data.xpos[feet, 2])
+    heights = np.array(heights)
+    return float((heights.max(axis=0) - heights.min(axis=0)).min())
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory() as directory, network() as process:
+        root = Path(directory)
+        (root / ".cache").mkdir()
+        (root / ".cache/roboto_origin").symlink_to(paths.ROBOTO_ORIGIN)
+        rows, start, log = walk(root, process)
+    model = body_model.load()
+    walking = rows[rows[:, 0] >= start]
+    render(model, rows, np.linspace(start + 1.0, start + 2.0, 10), OUTPUT / "walk.png")
+    checks = {
+        "the policy started": any("Inference started" in line for line in log),
+        "no joint left its limits": not any("out of limit" in line for line in log),
+        "the robot walked forward 0.3 m": walking[-1, 1] - walking[0, 1] > 0.3,
+        "the robot is upright": walking[:, 3].min() > 0.6,
+        "both feet lifted 2 cm": foot_lift(model, walking) > 0.02,
+    }
+    for check, passed in checks.items():
+        print(f"{'pass' if passed else 'FAIL'}  {check}")
+    print(f"frames of the walk: {OUTPUT / 'walk.png'}")
+    return 0 if all(checks.values()) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
