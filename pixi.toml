@@ -22,6 +22,7 @@ humanoid-twin = { path = ".", editable = true }
 [tasks]
 twin = { cmd = "humanoid-twin run", depends-on = ["_model", "_config"], description = "Run the twin for the robot software" }
 view = { cmd = "humanoid-twin view", depends-on = ["_model"], description = "Show the running twin" }
+robot = { cmd = "humanoid-twin robot", depends-on = ["_robot-image"], description = "Run the robot software, which drives the twin" }
 stop = { cmd = "humanoid-twin stop", description = "Stop the running twin" }
 can-up = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can up", depends-on = ["_config"], description = "Create the virtual CAN buses (sudo)" }
 can-down = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can down", depends-on = ["_config"], description = "Remove the virtual CAN buses (sudo)" }
@@ -29,6 +30,7 @@ test = { cmd = "pytest", description = "Run the quick tests" }
 test-all = { depends-on = ["test", "_test-can", { task = "_test-drivers", environment = "driver" }], description = "Run all tests, also over CAN and with the roboparty_deploy drivers" }
 _model = "bash scripts/build-model.sh"
 _config = "bash scripts/fetch-robot-config.sh"
+_robot-image = "bash scripts/build-robot-image.sh"
 _test-can = "unshare -rn pytest tests/test_can_bus.py tests/test_can_interfaces.py"
 
 [feature.driver.dependencies]

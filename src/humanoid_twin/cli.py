@@ -3,6 +3,7 @@
 import contextlib
 import os
 import signal
+import subprocess
 import time
 from pathlib import Path
 
@@ -10,7 +11,7 @@ import click
 import mujoco
 from pyroute2 import IPRoute
 
-from humanoid_twin import can_interfaces, joints, model as twin_model, viewer
+from humanoid_twin import can_interfaces, joints, model as twin_model, robot as robot_software, viewer
 from humanoid_twin.can_bus import CanLink
 from humanoid_twin.events import Events
 from humanoid_twin.imu import Imu
@@ -108,6 +109,33 @@ def view() -> None:
         raise click.ClickException("no twin is running; start it with humanoid-twin run")
     model = twin_model.load()
     viewer.watch(model, SharedState(STATE_FILE, model, create=False), lambda: _running_pid() is not None)
+
+
+@main.command()
+@click.option("--policy", default="default", show_default=True, help="Policy configuration of roboparty_deploy.")
+@click.option("--verbose", is_flag=True, help="Show the whole log of the container.")
+def robot(policy: str, verbose: bool) -> None:
+    """Run the robot software, which drives the running twin, until Ctrl+C."""
+    if _running_pid() is None:
+        raise click.ClickException("no twin is running; start it with humanoid-twin run")
+    with IPRoute() as ip:
+        missing = [bus for bus, exists in can_interfaces.present(ip, ["can0", "can1", "can2", "can3"]).items() if not exists]
+    if missing:
+        raise click.ClickException(f"{', '.join(missing)} missing; create the buses with humanoid-twin can up")
+    imu = (CACHE / "ttyIMU").resolve()
+    process = subprocess.Popen(
+        robot_software.command(imu, policy), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    )
+    try:
+        for line in process.stdout:
+            shown = line.rstrip() if verbose else robot_software.event(line)
+            if shown:
+                click.echo(shown)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        subprocess.run([*robot_software.docker(), "stop", "-t", "3", robot_software.CONTAINER], capture_output=True)
+        process.wait()
 
 
 @main.command()
