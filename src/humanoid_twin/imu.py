@@ -1,9 +1,11 @@
 """The HiPNUC IMU, sending 0x91 packets through a pseudo-terminal.
 
-A frame is the sync bytes 5A A5, the payload length, a CRC-16 over the first
-four bytes and the payload, and the payload. All fields are little-endian.
+A frame is the sync bytes 5A A5, the payload length, a CRC-16/XMODEM over the
+first four bytes and the payload, and the payload. All fields are
+little-endian.
 """
 
+import binascii
 import os
 import struct
 import tty
@@ -16,17 +18,9 @@ GRAVITY = 9.8  # the driver converts the acceleration from g with this value
 HI91 = struct.Struct("<BHbfI3f3f3f3f4f")
 
 
-def crc16(data: bytes, crc: int = 0) -> int:
-    for byte in data:
-        crc ^= byte << 8
-        for _ in range(8):
-            crc = (crc << 1 ^ 0x1021 if crc & 0x8000 else crc << 1) & 0xFFFF
-    return crc
-
-
 def frame(payload: bytes) -> bytes:
     header = bytes([0x5A, 0xA5]) + struct.pack("<H", len(payload))
-    return header + struct.pack("<H", crc16(header + payload)) + payload
+    return header + struct.pack("<H", binascii.crc_hqx(header + payload, 0)) + payload
 
 
 def euler(quat: np.ndarray) -> tuple[float, float, float]:

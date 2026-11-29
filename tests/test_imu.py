@@ -1,3 +1,4 @@
+import binascii
 import os
 import struct
 
@@ -11,16 +12,12 @@ GYRO = np.array([0.1, -0.2, 0.3])
 ACC = np.array([0.5, 0.0, 9.8])
 
 
-def test_crc_is_crc16_xmodem():
-    assert imu.crc16(b"123456789") == 0x31C3
-
-
 def test_frame_layout():
     data = imu.frame(imu.hi91(QUAT, GYRO, ACC, 1.5))
     assert data[:2] == bytes([0x5A, 0xA5])
     length, crc = struct.unpack_from("<HH", data, 2)
     assert length == 76 == len(data) - 6
-    assert crc == imu.crc16(data[:4] + data[6:])
+    assert crc == binascii.crc_hqx(data[:4] + data[6:], 0)
 
 
 def test_payload_units():
