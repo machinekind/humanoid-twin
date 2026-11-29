@@ -23,3 +23,20 @@ twin = { cmd = "python -m humanoid_twin", depends-on = ["model", "config"], desc
 test = { cmd = "pytest", description = "Run the tests" }
 test-can = { cmd = "unshare -rn pytest tests/test_can_bus.py", description = "Run the CAN tests in a network namespace of their own" }
 
+[feature.driver.dependencies]
+cmake = ">=4.5.1,<5"
+ninja = ">=1.13.2,<2"
+cxx-compiler = ">=2.0.0,<3"
+pybind11 = ">=3.0.4,<4"
+spdlog = ">=1.17.0,<2"
+fmt = ">=12.1.0,<13"
+eigen = ">=5.0.1,<6"
+ccache = ">=4.14.3,<5"
+libboost-headers = ">=1.92.0,<2"
+
+[environments]
+driver = ["driver"]
+
+[feature.driver.tasks]
+build-driver = { cmd = "bash scripts/build-driver.sh", description = "Build the roboparty_deploy motor driver" }
+test-driver = { cmd = "unshare -rn env PYTHONPATH=.cache/driver pytest tests/test_driver.py", depends-on = ["build-driver"], description = "Run the motor driver against the twin" }

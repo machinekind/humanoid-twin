@@ -1,0 +1,80 @@
+"""The roboparty_deploy motor driver against an emulated motor, over vcan.
+
+`pixi run -e driver test-driver` builds the driver and provides the vcan
+interface. The driver runs in a process of its own, because its calls hold
+the Python GIL while they wait for the motor.
+"""
+
+import json
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+import numpy as np
+import pytest
+
+from humanoid_twin.can_bus import CanLink
+from humanoid_twin.joints import MotorConfig, RobotConfig
+from humanoid_twin.motor import DM_J4340P, Motor, State
+
+pytest.importorskip("motors_py")
+
+ROTOR_ANGLE = 0.25
+
+DRIVER = """
+import json, sys, time
+import motors_py
+
+driver = motors_py.MotorDriver.create_motor(
+    motor_id=1, interface_type="can", interface=sys.argv[1], motor_type="DM", motor_model=0, master_id_offset=16
+)
+result = {"init": driver.init_motor()}
+time.sleep(0.05)
+driver.motor_mit_cmd(0.4, 0.0, 40.0, 2.0, 0.0)
+time.sleep(0.05)
+result["angle"] = driver.get_motor_pos()
+result["zero_set"] = driver.set_motor_zero()
+result["angle_after_zero"] = driver.get_motor_pos()
+driver.deinit_motor()
+time.sleep(0.05)
+print(json.dumps(result))
+"""
+
+
+def test_driver_controls_the_emulated_motor(vcan):
+    config = RobotConfig((MotorConfig(1, "can0", DM_J4340P, 1.0, 0.0, 0, 40.0, 2.0),), 16, (0, 0, 0, 0))
+    motor = Motor(DM_J4340P)
+    link = CanLink(config, [motor], {"can0": vcan})
+    _, responder = link.responders[("can0", 1)]
+    states = []
+    stop = threading.Event()
+
+    def serve():
+        while not stop.is_set():
+            link.service(np.array([ROTOR_ANGLE]), np.zeros(1), np.zeros(1))
+            if not states or states[-1] != motor.state:
+                states.append(motor.state)
+            time.sleep(0.001)
+
+    thread = threading.Thread(target=serve)
+    thread.start()
+    try:
+        out = subprocess.run([sys.executable, "-c", DRIVER, vcan], capture_output=True, text=True, check=True)
+    finally:
+        stop.set()
+        thread.join()
+        link.close()
+    result = json.loads(out.stdout.splitlines()[-1])
+
+    # The driver keeps only error states from the replies, so 0 means no error.
+    assert result["init"] == 0
+    assert states == [State.DISABLED, State.ENABLED, State.DISABLED]
+    assert responder.registers[10] == struct.pack("<i", 1)  # control mode MIT
+    assert motor.command.position == pytest.approx(0.4, abs=1e-3)
+    assert motor.command.kp == pytest.approx(40.0, abs=0.2)
+    assert result["angle"] == pytest.approx(ROTOR_ANGLE, abs=1e-3)
+    assert result["zero_set"]
+    assert motor.zero == pytest.approx(ROTOR_ANGLE)
+    assert result["angle_after_zero"] == pytest.approx(0.0, abs=1e-3)
