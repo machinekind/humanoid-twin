@@ -17,7 +17,10 @@ its own actuator. On the robot, two motors drive both joints through rods, so
 the motor angles and torques differ from the joint ones. `roboparty_deploy`
 converts between them with the linkage model in
 [`decouple_rpo.hpp`](https://github.com/Roboparty/roboto_origin/blob/d94afba45ef029c5f77a268751ee638cc64c84d0/modules/roboparty_deploy/src/inference/src/utils/decouple_rpo.hpp),
-which is licensed under GPL-3.0.
+which is licensed under GPL-3.0. `ankle.py` solves the same rod geometry
+independently and gives the same motor angles. The rods cannot reach every
+combination of pitch and roll that the joint ranges of the model allow. Past
+their reach, the twin reports the motor angle at which the rod comes closest.
 
 **Motors.** The model knows only joints.
 [`robot.yaml`](https://github.com/Roboparty/roboto_origin/blob/d94afba45ef029c5f77a268751ee638cc64c84d0/modules/roboparty_deploy/src/inference/robots/rpo/robot.yaml)
