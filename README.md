@@ -9,10 +9,13 @@ through the same drivers, threads, gamepad and safety checks as on the robot.
 ## Run
 
 The twin needs Linux with the `vcan` kernel module, Docker and `sudo`. Pixi
-installs everything else.
+installs everything else. The pad needs a terminal that reports key releases
+through the kitty keyboard protocol, such as foot, kitty, Ghostty or
+Alacritty.
 
 ```bash
 pixi run can-up
+sudo chown $USER /dev/uinput
 pixi run twin
 pixi run robot
 pixi run view
@@ -22,22 +25,16 @@ pixi run pad
 `can-up` asks for `sudo` and creates the virtual CAN buses `can0` to `can3`,
 which the robot software and the twin share. It refuses to touch interfaces
 that already exist. `pixi run can-down` removes the buses, and so does a
+reboot. `chown` gives the pad write access to `/dev/uinput` until the next
 reboot.
 
-`twin`, `robot`, `view` and `pad` run side by side, each in its own terminal,
-until Ctrl+C. `twin` simulates the hardware and reports what the motors and
-the harness do. `robot` switches on the robot computer, the
+`twin`, `robot`, `view` and `pad` each run in their own terminal until Ctrl+C.
+`twin` simulates the robot hardware. `robot` runs the robot software on the
+robot computer, the
 [Roboto Origin Runtime](https://github.com/AntonVynohradov/Roboto-Origin-Runtime)
-container, and runs on it the robot software, `roboparty_deploy`, which
-drives the twin. It reports what the software does and starts it again
-whenever it ends, for example after a safety stop. Ctrl+C switches the robot
-computer off. The first start builds the container image. `view` shows the twin.
-`pad` turns keys held in its terminal into a virtual gamepad, which the robot
-software reads like a real one, and its H key switches the harness that holds
-the robot. The terminal must report key releases through the kitty keyboard
-protocol, as foot, kitty, Ghostty and Alacritty do. The pad needs write access
-to `/dev/uinput`, which `sudo chown $USER /dev/uinput` grants until the next
-reboot. `pixi run stop` stops the twin and switches off the robot computer.
+container. Its first start builds the container image. `view` shows the twin.
+`pad` turns keys held in its terminal into a gamepad and lists the keys.
+`pixi run stop` stops the twin and the robot computer.
 
 The robot model is RoboParty's `rpo.xml`, from the
 [`roboto_origin`](https://github.com/Roboparty/roboto_origin) revision that
