@@ -10,7 +10,8 @@ linkage are described in
 [`deploy_pd`](https://github.com/machinekind/humanoid-lab/blob/cc3f923be2cc41b5bdcc085ea94cd84079f70f91/robots/roboto_origin/actuators/deploy_pd.yaml)
 preset, each joint has a PD controller inside MuJoCo with fixed gains. On the
 robot, the gains come with every MIT command, and the motor computes the
-torque. Simulating the motors therefore needs joints driven by torque.
+torque. The twin therefore drives each joint by torque and computes the torque
+with the MIT law of the emulated motor.
 
 **Ankles.** The model has ankle pitch and roll as two serial joints, each with
 its own actuator. On the robot, two motors drive both joints through rods, so
@@ -28,8 +29,8 @@ assigns each motor its bus, CAN ID, model, direction and zero offset.
 
 **Torque limits.** The model limits the torque to 120 N·m on the joints with
 DM-J10010L motors and to 27 N·m on those with DM-J4340P motors, the limits
-RoboParty trains with. The MIT frames encode the torque in ±200 N·m and
-±28 N·m.
+RoboParty trains with. The twin limits each emulated motor to the same value.
+The MIT frames encode the torque in ±200 N·m and ±28 N·m.
 
 **Motor dynamics.** The joint `armature`, `damping` and `frictionloss` are
 small values from `rpo.xml`, not measured on the motors. The torque does not

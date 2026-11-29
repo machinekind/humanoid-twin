@@ -17,5 +17,6 @@ humanoid-twin = { path = ".", editable = true }
 
 [tasks]
 model = { cmd = "bash scripts/build-model.sh", description = "Build the robot model with humanoid-lab" }
-view = { cmd = "python -m humanoid_twin.view", depends-on = ["model"], description = "Open the robot in the MuJoCo viewer" }
+config = { cmd = "bash scripts/fetch-robot-config.sh", description = "Download robot.yaml of roboparty_deploy" }
+view = { cmd = "python -m humanoid_twin.view", depends-on = ["model", "config"], description = "Open the robot in the MuJoCo viewer" }
 test = { cmd = "pytest", description = "Run the tests" }
