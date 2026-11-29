@@ -1,6 +1,7 @@
 """The humanoid-twin command."""
 
 import contextlib
+import functools
 import os
 import signal
 import subprocess
@@ -138,6 +139,22 @@ def robot(policy: str, verbose: bool) -> None:
         process.wait()
 
 
+@functools.cache
+def _model() -> mujoco.MjModel:
+    return twin_model.load()
+
+
+def _switch_harness() -> str:
+    """Switch the harness of the running twin and say what it is now."""
+    if _running_pid() is None or not STATE_FILE.exists():
+        return "no twin is running"
+    model = _model()
+    state = SharedState(STATE_FILE, model, create=False)
+    harness = model.equality(twin_model.HARNESS).id
+    state.eq_active[harness] = 0.0 if state.eq_active[harness] else 1.0
+    return "harness on" if state.eq_active[harness] else "harness off"
+
+
 @main.command()
 def pad() -> None:
     """Drive a virtual gamepad with keys held in this terminal, until Esc or Ctrl+C."""
@@ -149,7 +166,7 @@ def pad() -> None:
         )
     device = virtual_pad.Pad()
     try:
-        keyboard.drive(device)
+        keyboard.drive(device, _switch_harness)
     except RuntimeError as e:
         raise click.ClickException(str(e)) from e
     except KeyboardInterrupt:

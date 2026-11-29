@@ -29,14 +29,13 @@ until Ctrl+C. `twin` simulates the hardware and reports what the motors and
 the harness do. `robot` runs `roboparty_deploy` in the
 [Roboto Origin Runtime](https://github.com/AntonVynohradov/Roboto-Origin-Runtime)
 container, which drives the twin and reports what the robot software does. Its
-first start builds the container image. `view` shows the twin, and Tab opens
-the panel whose Equality section switches the harness that holds the robot.
-`pad` turns keys held in its terminal into a virtual gamepad, which the robot
-software reads like a real one. The terminal must report key releases through
-the kitty keyboard protocol, as foot, kitty, Ghostty and Alacritty do. The pad
-needs write access to `/dev/uinput`, which `sudo chown $USER /dev/uinput`
-grants until the next reboot. `pixi run stop` stops the twin from another
-terminal.
+first start builds the container image. `view` shows the twin. `pad` turns
+keys held in its terminal into a virtual gamepad, which the robot software
+reads like a real one, and its H key switches the harness that holds the
+robot. The terminal must report key releases through the kitty keyboard
+protocol, as foot, kitty, Ghostty and Alacritty do. The pad needs write access
+to `/dev/uinput`, which `sudo chown $USER /dev/uinput` grants until the next
+reboot. `pixi run stop` stops the twin from another terminal.
 
 The robot model comes from
 [`humanoid-lab`](https://github.com/machinekind/humanoid-lab).

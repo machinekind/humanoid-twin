@@ -3,7 +3,8 @@
 The terminal reports key presses and releases through the kitty keyboard
 protocol. The arrows push the right stick while they are held, all the way
 with Shift. Q and E turn while held. X, A, B and Y stay pressed as long as the
-keys. Each button press prints a line, and the last line shows the motion.
+keys. H switches the harness of the twin. Each button press prints a line, and
+the last line shows the motion.
 """
 
 import os
@@ -12,11 +13,12 @@ import select
 import sys
 import termios
 import tty
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from humanoid_twin.pad import Pad
 
-HELP = "hold:  X A B Y  buttons   arrows  walk, Shift faster   Q E  turn   Esc or Ctrl+C  quit"
+HELP = "hold:  X A B Y  buttons   arrows  walk, Shift faster   Q E  turn   H  harness   Esc or Ctrl+C  quit"
 SUPPORTED = "kitty, foot, Ghostty, Alacritty or WezTerm with enable_kitty_keyboard"
 # Disambiguate keys, report press, repeat and release, and report every key as an escape code.
 FLAGS = 1 | 2 | 8
@@ -93,8 +95,11 @@ def _supported(fd: int) -> bool:
     return re.search(rb"\x1b\[\?\d+u", _read(fd, 1.0)) is not None
 
 
-def drive(pad: Pad) -> None:
-    """Read keys from the terminal until Esc or Ctrl+C."""
+def drive(pad: Pad, harness: Callable[[], str]) -> None:
+    """Read keys from the terminal until Esc or Ctrl+C.
+
+    harness switches the harness of the twin and says what it did.
+    """
     fd = sys.stdin.fileno()
     saved = termios.tcgetattr(fd)
     tty.setcbreak(fd)
@@ -118,6 +123,9 @@ def drive(pad: Pad) -> None:
                     continue
                 pressed = key.event == PRESS
                 held.add(key.name) if pressed else held.discard(key.name)
+                if key.name == "h" and pressed:
+                    print(f"\r\x1b[K{'H':<6} {harness()}")
+                    redraw = True
                 if key.name in BUTTONS:
                     pad.button(key.name, pressed)
                     if pressed:

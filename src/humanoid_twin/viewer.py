@@ -24,8 +24,8 @@ def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], 
     """Show the shared state until the window closes or the twin stops.
 
     The window opens with the scene alone. Tab and Shift+Tab show the side
-    panels. Toggling an equality constraint, such as the harness, in the left
-    panel toggles it in the twin.
+    panels. Toggling an equality constraint, such as the harness, in the
+    Equality section of the right panel toggles it in the twin.
     """
     # On Wayland, GLFW otherwise loads the system libdecor, whose GTK plugin
     # fails against the libraries of the Pixi environment.

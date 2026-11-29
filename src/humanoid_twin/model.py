@@ -10,6 +10,7 @@ LAB_MODEL = (
 )
 BASE_BODY = "base_link"
 IMU_SITE = "imu"
+HARNESS = "harness"
 
 
 def load(path: Path = LAB_MODEL) -> mujoco.MjModel:
@@ -19,7 +20,7 @@ def load(path: Path = LAB_MODEL) -> mujoco.MjModel:
     motors compute. The sensors imu_quat, imu_gyro and imu_acc measure at the
     IMU site. The harness is a soft weld from the base to a mocap body
     at the first keyframe's base pose, like the stand the robot hangs on
-    before the policy starts. It can be switched off in the Equality panel of
+    before the policy starts. It can be switched off in the Equality section of
     the viewer.
     """
     spec = mujoco.MjSpec.from_file(str(path))
@@ -33,13 +34,13 @@ def load(path: Path = LAB_MODEL) -> mujoco.MjModel:
     ):
         spec.add_sensor(name=name, type=sensor, objtype=mujoco.mjtObj.mjOBJ_SITE, objname=IMU_SITE)
     base = list(spec.keys[0].qpos)[0:7]
-    spec.worldbody.add_body(name="harness", mocap=True, pos=base[0:3], quat=base[3:7])
+    spec.worldbody.add_body(name=HARNESS, mocap=True, pos=base[0:3], quat=base[3:7])
     spec.add_equality(
-        name="harness",
+        name=HARNESS,
         type=mujoco.mjtEq.mjEQ_WELD,
         objtype=mujoco.mjtObj.mjOBJ_BODY,
         name1=BASE_BODY,
-        name2="harness",
+        name2=HARNESS,
         data=[0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0],
         solref=[0.05, 1],
     )
