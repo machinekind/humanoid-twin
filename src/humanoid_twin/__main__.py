@@ -20,6 +20,7 @@ def main() -> None:
     parser.add_argument(
         "--imu", type=Path, default=CACHE / "ttyIMU", help="symlink to the pseudo-terminal of the IMU"
     )
+    parser.add_argument("--headless", action="store_true", help="run without the viewer until Ctrl+C")
     args = parser.parse_args()
 
     config = joints.load(args.robot_yaml)
@@ -29,7 +30,7 @@ def main() -> None:
     imu = Imu(args.imu)
     print(f"IMU on {imu.path}")
     try:
-        twin.run(link, imu)
+        twin.run(link, imu, viewer=not args.headless)
     finally:
         imu.close()
         link.close()

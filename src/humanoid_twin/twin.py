@@ -1,5 +1,6 @@
 """The simulated robot: the model driven by emulated Damiao motors."""
 
+import contextlib
 import time
 
 import mujoco
@@ -49,31 +50,40 @@ class Twin:
         self.data.ctrl[:] = self.map.joint_torque(self.motor_torque)
         mujoco.mj_step(self.model, self.data)
 
-    def run(self, link=None, imu=None) -> None:
-        """Run in real time in the viewer until the window closes.
+    def run(self, link=None, imu=None, viewer: bool = True) -> None:
+        """Run in real time until the viewer closes, or until interrupted without one.
 
         link, a CanLink, answers the motor frames before every time step. imu,
         an Imu, sends the IMU readings at the rate of the IMU.
         """
-        with mujoco.viewer.launch_passive(self.model, self.data) as viewer:
-            start = time.perf_counter() - self.data.time
-            next_sync = 0.0
-            imu_tick = -1
-            while viewer.is_running():
-                now = time.perf_counter() - start
-                if now - self.data.time > MAX_LAG:
-                    start = time.perf_counter() - self.data.time
-                    now = self.data.time
-                with viewer.lock():
-                    while self.data.time < now:
-                        if link is not None:
-                            link.service(self.rotor_angle, self.motor_velocity, self.motor_torque)
-                        self.step()
-                        tick = int(self.data.time * imu_module.RATE + 1e-9)
-                        if imu is not None and tick != imu_tick:
-                            imu.send(*self.imu_state(), self.data.time)
-                            imu_tick = tick
-                if now >= next_sync:
-                    viewer.sync()
-                    next_sync = now + VIEWER_PERIOD
-                time.sleep(max(0.0, self.data.time - (time.perf_counter() - start)))
+        if not viewer:
+            try:
+                self._loop(link, imu, lambda: True, contextlib.nullcontext, lambda: None)
+            except KeyboardInterrupt:
+                pass
+            return
+        with mujoco.viewer.launch_passive(self.model, self.data) as window:
+            self._loop(link, imu, window.is_running, window.lock, window.sync)
+
+    def _loop(self, link, imu, running, lock, sync) -> None:
+        start = time.perf_counter() - self.data.time
+        next_sync = 0.0
+        imu_tick = -1
+        while running():
+            now = time.perf_counter() - start
+            if now - self.data.time > MAX_LAG:
+                start = time.perf_counter() - self.data.time
+                now = self.data.time
+            with lock():
+                while self.data.time < now:
+                    if link is not None:
+                        link.service(self.rotor_angle, self.motor_velocity, self.motor_torque)
+                    self.step()
+                    tick = int(self.data.time * imu_module.RATE + 1e-9)
+                    if imu is not None and tick != imu_tick:
+                        imu.send(*self.imu_state(), self.data.time)
+                        imu_tick = tick
+            if now >= next_sync:
+                sync()
+                next_sync = now + VIEWER_PERIOD
+            time.sleep(max(0.0, self.data.time - (time.perf_counter() - start)))
