@@ -139,6 +139,26 @@ def robot(policy: str, verbose: bool) -> None:
 
 
 @main.command()
+def pad() -> None:
+    """Drive a virtual gamepad with keys held in this terminal, until Esc or Ctrl+C."""
+    from humanoid_twin import keyboard, pad as virtual_pad
+
+    if not virtual_pad.accessible():
+        raise click.ClickException(
+            "the pad needs write access to /dev/uinput; sudo chown $USER /dev/uinput grants it until the next reboot"
+        )
+    device = virtual_pad.Pad()
+    try:
+        keyboard.drive(device)
+    except RuntimeError as e:
+        raise click.ClickException(str(e)) from e
+    except KeyboardInterrupt:
+        pass
+    finally:
+        device.close()
+
+
+@main.command()
 @click.option("--timeout", default=10.0, show_default=True, help="Seconds to wait for the twin to exit.")
 def stop(timeout: float) -> None:
     """Stop the running twin."""

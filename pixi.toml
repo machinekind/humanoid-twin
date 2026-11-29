@@ -15,6 +15,7 @@ pyroute2 = ">=0.9.5,<0.10"
 click = ">=8.5.1,<9"
 python-can = ">=4.6.1,<5"
 pyglfw = ">=2.11.0,<3"
+evdev = ">=2.0.0,<3"
 
 [pypi-dependencies]
 humanoid-twin = { path = ".", editable = true }
@@ -23,6 +24,7 @@ humanoid-twin = { path = ".", editable = true }
 twin = { cmd = "humanoid-twin run", depends-on = ["_model", "_config"], description = "Run the twin for the robot software" }
 view = { cmd = "humanoid-twin view", depends-on = ["_model"], description = "Show the running twin" }
 robot = { cmd = "humanoid-twin robot", depends-on = ["_robot-image"], description = "Run the robot software, which drives the twin" }
+pad = { cmd = "humanoid-twin pad", description = "Drive a virtual gamepad with keys in the terminal" }
 stop = { cmd = "humanoid-twin stop", description = "Stop the running twin" }
 can-up = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can up", depends-on = ["_config"], description = "Create the virtual CAN buses (sudo)" }
 can-down = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can down", depends-on = ["_config"], description = "Remove the virtual CAN buses (sudo)" }
