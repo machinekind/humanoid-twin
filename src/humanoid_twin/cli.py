@@ -1,0 +1,114 @@
+"""The humanoid-twin command."""
+
+import os
+from pathlib import Path
+
+import click
+import mujoco
+from pyroute2 import IPRoute
+
+from humanoid_twin import can_interfaces, joints, model as twin_model
+from humanoid_twin.can_bus import CanLink
+from humanoid_twin.imu import Imu
+from humanoid_twin.twin import Twin
+
+CACHE = Path(__file__).resolve().parents[2] / ".cache"
+
+robot_yaml_option = click.option(
+    "--robot-yaml",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=CACHE / "robot.yaml",
+    show_default=True,
+    help="robot.yaml of roboparty_deploy.",
+)
+
+
+@click.group()
+def main() -> None:
+    """Virtual twin of the Czesio humanoid."""
+
+
+def _twin(robot_yaml: Path) -> Twin:
+    twin = Twin(twin_model.load(), joints.load(robot_yaml))
+    mujoco.mj_resetDataKeyframe(twin.model, twin.data, 0)
+    return twin
+
+
+@main.command()
+@robot_yaml_option
+@click.option(
+    "--imu",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=CACHE / "ttyIMU",
+    show_default=True,
+    help="Symlink to the pseudo-terminal of the IMU.",
+)
+@click.option("--headless", is_flag=True, help="Run without the viewer until Ctrl+C.")
+def run(robot_yaml: Path, imu: Path, headless: bool) -> None:
+    """Run the twin for the robot software to drive."""
+    twin = _twin(robot_yaml)
+    link = CanLink(twin.config, twin.motors)
+    port = Imu(imu)
+    click.echo(f"IMU on {port.path}")
+    try:
+        twin.run(link, port, viewer=not headless)
+    finally:
+        port.close()
+        link.close()
+
+
+@main.command()
+@robot_yaml_option
+def view(robot_yaml: Path) -> None:
+    """Show the twin with its motors holding the home pose."""
+    twin = _twin(robot_yaml)
+    twin.hold(twin.joint_state()[0])
+    twin.run()
+
+
+@main.group()
+@robot_yaml_option
+@click.pass_context
+def can(ctx: click.Context, robot_yaml: Path) -> None:
+    """The virtual CAN buses, one vcan interface per bus of robot.yaml.
+
+    They live in the running kernel, so a reboot removes them.
+    """
+    ctx.obj = list(dict.fromkeys(m.bus for m in joints.load(robot_yaml).motors))
+
+
+def _need_root() -> None:
+    if os.geteuid() != 0:
+        raise click.ClickException("changing the network interfaces needs root")
+
+
+@can.command()
+@click.pass_obj
+def up(buses: list[str]) -> None:
+    """Create the buses. Changes nothing if any name is taken."""
+    _need_root()
+    with IPRoute() as ip:
+        try:
+            can_interfaces.up(ip, buses)
+        except can_interfaces.NamesTaken as e:
+            raise click.ClickException(f"not changed: {', '.join(e.args[0])} already exist") from e
+    click.echo(f"created {', '.join(buses)}")
+
+
+@can.command()
+@click.pass_obj
+def down(buses: list[str]) -> None:
+    """Remove the buses. Leaves interfaces of the same names that are not vcan."""
+    _need_root()
+    with IPRoute() as ip:
+        for name in can_interfaces.down(ip, buses):
+            click.echo(f"left {name} alone: it is not a vcan interface")
+
+
+@can.command()
+@click.pass_obj
+def status(buses: list[str]) -> None:
+    """Show which buses exist."""
+    with IPRoute() as ip:
+        for bus, exists in can_interfaces.present(ip, buses).items():
+            click.echo(f"{bus}: {'present' if exists else 'absent'}")

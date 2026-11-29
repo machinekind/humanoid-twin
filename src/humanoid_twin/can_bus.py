@@ -39,12 +39,13 @@ class Bus:
 class CanLink:
     """Routes the frames on the buses to the motors of robot.yaml and sends their replies.
 
-    interfaces maps each bus name of robot.yaml to the interface the twin
-    listens on.
+    The twin listens on the interface of each bus name, unless interfaces maps
+    a bus name to another interface.
     """
 
-    def __init__(self, config: RobotConfig, motors: list[Motor], interfaces: dict[str, str]):
-        self.buses = {name: Bus(interfaces[name]) for name in dict.fromkeys(m.bus for m in config.motors)}
+    def __init__(self, config: RobotConfig, motors: list[Motor], interfaces: dict[str, str] | None = None):
+        interfaces = interfaces or {}
+        self.buses = {name: Bus(interfaces.get(name, name)) for name in dict.fromkeys(m.bus for m in config.motors)}
         self.responders = {
             (m.bus, m.can_id): (i, Responder(m.can_id, motor))
             for i, (m, motor) in enumerate(zip(config.motors, motors))

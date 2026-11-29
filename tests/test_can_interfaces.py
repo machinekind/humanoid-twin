@@ -35,12 +35,12 @@ def test_up_and_down(ip):
 
 def test_up_refuses_when_a_name_is_taken(ip):
     ip.link("add", ifname="can0", kind="dummy")
-    with pytest.raises(SystemExit):
+    with pytest.raises(can_interfaces.NamesTaken):
         can_interfaces.up(ip, BUSES)
     assert "can1" not in names(ip)
 
 
 def test_down_leaves_other_interfaces_alone(ip):
     ip.link("add", ifname="can0", kind="dummy")
-    can_interfaces.down(ip, BUSES)
+    assert can_interfaces.down(ip, BUSES) == ["can0"]
     assert "can0" in names(ip)

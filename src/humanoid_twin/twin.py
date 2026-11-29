@@ -9,7 +9,7 @@ import numpy as np
 
 from humanoid_twin import imu as imu_module
 from humanoid_twin.joints import JointMap, RobotConfig
-from humanoid_twin.motor import Motor
+from humanoid_twin.motor import MitCommand, Motor
 
 VIEWER_PERIOD = 1 / 60
 # The simulation clock restarts from the wall clock when it falls further
@@ -40,6 +40,13 @@ class Twin:
     def imu_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Orientation, angular velocity and specific force at the IMU site."""
         return tuple(self.data.sensor(name).data.copy() for name in ("imu_quat", "imu_gyro", "imu_acc"))
+
+    def hold(self, q: np.ndarray) -> None:
+        """Enable every motor and command it to hold the joint angles q with
+        the gains of robot.yaml, as the robot software does after its reset."""
+        for motor, config, target in zip(self.motors, self.config.motors, self.map.motor_targets(q)):
+            motor.command = MitCommand(position=target, kp=config.kp, kd=config.kd)
+            motor.enable()
 
     def step(self) -> None:
         """Apply the motor torques for the current state and advance one time step."""
