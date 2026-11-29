@@ -38,5 +38,5 @@ libboost-headers = ">=1.92.0,<2"
 driver = ["driver"]
 
 [feature.driver.tasks]
-build-driver = { cmd = "bash scripts/build-driver.sh", description = "Build the roboparty_deploy motor driver" }
-test-driver = { cmd = "unshare -rn env PYTHONPATH=.cache/driver pytest tests/test_driver.py", depends-on = ["build-driver"], description = "Run the motor driver against the twin" }
+build-drivers = { cmd = "bash scripts/build-drivers.sh", description = "Build the roboparty_deploy motor and IMU drivers" }
+test-drivers = { cmd = "unshare -rn env PYTHONPATH=.cache/drivers/motors:.cache/drivers/imu pytest tests/test_drivers.py", depends-on = ["build-drivers"], description = "Run the roboparty_deploy drivers against the twin" }

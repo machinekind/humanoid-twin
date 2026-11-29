@@ -6,6 +6,7 @@ import mujoco
 import mujoco.viewer
 import numpy as np
 
+from humanoid_twin import imu as imu_module
 from humanoid_twin.joints import JointMap, RobotConfig
 from humanoid_twin.motor import Motor
 
@@ -35,6 +36,10 @@ class Twin:
     def joint_state(self) -> tuple[np.ndarray, np.ndarray]:
         return self.data.qpos[self._qpos], self.data.qvel[self._qvel]
 
+    def imu_state(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Orientation, angular velocity and specific force at the IMU site."""
+        return tuple(self.data.sensor(name).data.copy() for name in ("imu_quat", "imu_gyro", "imu_acc"))
+
     def step(self) -> None:
         """Apply the motor torques for the current state and advance one time step."""
         self.rotor_angle, self.motor_velocity = self.map.motor_state(*self.joint_state())
@@ -44,14 +49,16 @@ class Twin:
         self.data.ctrl[:] = self.map.joint_torque(self.motor_torque)
         mujoco.mj_step(self.model, self.data)
 
-    def run(self, link=None) -> None:
+    def run(self, link=None, imu=None) -> None:
         """Run in real time in the viewer until the window closes.
 
-        link, a CanLink, answers the motor frames before every time step.
+        link, a CanLink, answers the motor frames before every time step. imu,
+        an Imu, sends the IMU readings at the rate of the IMU.
         """
         with mujoco.viewer.launch_passive(self.model, self.data) as viewer:
             start = time.perf_counter() - self.data.time
             next_sync = 0.0
+            imu_tick = -1
             while viewer.is_running():
                 now = time.perf_counter() - start
                 if now - self.data.time > MAX_LAG:
@@ -62,6 +69,10 @@ class Twin:
                         if link is not None:
                             link.service(self.rotor_angle, self.motor_velocity, self.motor_torque)
                         self.step()
+                        tick = int(self.data.time * imu_module.RATE + 1e-9)
+                        if imu is not None and tick != imu_tick:
+                            imu.send(*self.imu_state(), self.data.time)
+                            imu_tick = tick
                 if now >= next_sync:
                     viewer.sync()
                     next_sync = now + VIEWER_PERIOD
