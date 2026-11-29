@@ -9,9 +9,14 @@ import mujoco
 import mujoco.viewer
 import numpy as np
 
+from humanoid_twin.model import BASE_BODY
 from humanoid_twin.shared import SharedState
 
 PERIOD = 1 / 60
+# The camera follows the base and looks at the robot from the front and its left side.
+CAMERA_DISTANCE = 2.5
+CAMERA_AZIMUTH = 225.0
+CAMERA_ELEVATION = -20.0
 CLOSE_TIMEOUT = 5.0
 
 
@@ -29,6 +34,12 @@ def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], 
     shown = state.eq_active.copy()
     before = set(threading.enumerate())
     with mujoco.viewer.launch_passive(model, data, show_left_ui=False, show_right_ui=False) as window:
+        with window.lock():
+            window.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
+            window.cam.trackbodyid = model.body(BASE_BODY).id
+            window.cam.distance = CAMERA_DISTANCE
+            window.cam.azimuth = CAMERA_AZIMUTH
+            window.cam.elevation = CAMERA_ELEVATION
         while window.is_running() and twin_running():
             with window.lock():
                 if not np.array_equal(data.eq_active, shown):
