@@ -26,12 +26,12 @@ reboot.
 
 `twin`, `robot`, `view` and `pad` run side by side, each in its own terminal,
 until Ctrl+C. `twin` simulates the hardware and reports what the motors and
-the harness do. `robot` runs the robot software, `roboparty_deploy`, which
-drives the twin, and reports what it does, until the software ends. The
-software runs on the robot computer, the
+the harness do. `robot` switches on the robot computer, the
 [Roboto Origin Runtime](https://github.com/AntonVynohradov/Roboto-Origin-Runtime)
-container, which `robot` starts if it is off and which keeps running
-afterwards. The first start builds the container image. `view` shows the twin.
+container, and runs on it the robot software, `roboparty_deploy`, which
+drives the twin. It reports what the software does and starts it again
+whenever it ends, for example after a safety stop. Ctrl+C switches the robot
+computer off. The first start builds the container image. `view` shows the twin.
 `pad` turns keys held in its terminal into a virtual gamepad, which the robot
 software reads like a real one, and its H key switches the harness that holds
 the robot. The terminal must report key releases through the kitty keyboard

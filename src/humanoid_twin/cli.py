@@ -116,10 +116,10 @@ def view() -> None:
 @click.option("--policy", default="default", show_default=True, help="Policy configuration of roboparty_deploy.")
 @click.option("--verbose", is_flag=True, help="Show the whole log of the container.")
 def robot(policy: str, verbose: bool) -> None:
-    """Run the robot software, which drives the running twin, until it ends or Ctrl+C.
+    """Run the robot computer with the robot software, which drives the running twin, until Ctrl+C.
 
-    The robot computer that runs it starts first if it is off, and keeps
-    running afterwards. humanoid-twin stop switches it off.
+    The robot software starts again whenever it ends, for example after a
+    safety stop. Ctrl+C stops it and switches off the robot computer.
     """
     if _running_pid() is None:
         raise click.ClickException("no twin is running; start it with humanoid-twin run")
@@ -133,19 +133,27 @@ def robot(policy: str, verbose: bool) -> None:
         raise click.ClickException(f"the robot computer did not start: {e}") from e
     if robot_software.software_running():
         raise click.ClickException("the robot software already runs")
-    process = subprocess.Popen(
-        robot_software.software(policy), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
-    )
     try:
-        for line in process.stdout:
-            shown = line.rstrip() if verbose else robot_software.event(line)
-            if shown:
-                click.echo(shown)
+        while True:
+            process = subprocess.Popen(
+                robot_software.software(policy), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+            )
+            for line in process.stdout:
+                shown = line.rstrip() if verbose else robot_software.event(line)
+                if shown:
+                    click.echo(shown)
+            process.wait()
+            if not robot_software.computer_running():
+                click.echo("the robot computer was switched off")
+                return
+            click.echo("robot software stopped, starting it again")
     except KeyboardInterrupt:
+        # pixi passes Ctrl+C on as a second SIGINT, which must not cut the shutdown short.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         robot_software.stop_software()
-    finally:
         process.wait()
-    click.echo("robot software stopped")
+        robot_software.switch_off()
+        click.echo("switched off the robot computer")
 
 
 @functools.cache

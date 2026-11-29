@@ -9,7 +9,7 @@ it is on.
 
 The robot software is joy_node and inference_node of roboparty_deploy, which
 run in the container until inference_node ends, for example after a safety
-stop. Its log is reduced to the events of the nodes and the drivers.
+stop, or until stop_software. Its log is reduced to the events of the nodes and the drivers.
 """
 
 import os
@@ -53,6 +53,11 @@ def _mounts() -> dict[str, str]:
     )
     lines = result.stdout.split() if result.returncode == 0 else []
     return dict(line.split("=", 1) for line in lines)
+
+
+def computer_running() -> bool:
+    """Whether the robot computer runs, as Docker sees it."""
+    return bool(_mounts())
 
 
 def computer_on() -> bool:
