@@ -1,8 +1,8 @@
 """The roboparty_deploy motor and IMU drivers against the emulated devices.
 
-`pixi run -e driver test-drivers` builds the drivers and provides the vcan
-interface. The drivers run in a process of their own, because their calls
-hold the Python GIL while they wait for the device.
+`pixi run test-all` builds the drivers and provides the vcan interface. The
+drivers run in a process of their own, because their calls hold the Python GIL
+while they wait for the device.
 """
 
 import json

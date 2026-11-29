@@ -1,4 +1,4 @@
-"""Creating and removing the vcan buses, which `pixi run test-can` runs as
+"""Creating and removing the vcan buses, which `pixi run test-all` runs as
 root in a network namespace of its own."""
 
 import os
@@ -11,7 +11,7 @@ from humanoid_twin import can_interfaces
 
 BUSES = ["can0", "can1"]
 
-pytestmark = pytest.mark.skipif(os.geteuid() != 0, reason="needs root; run pixi run test-can")
+pytestmark = pytest.mark.skipif(os.geteuid() != 0, reason="needs root; run pixi run test-all")
 
 
 @pytest.fixture

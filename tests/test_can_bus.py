@@ -1,5 +1,5 @@
 """Frames over a real SocketCAN interface. Needs a vcan interface, which
-`pixi run test-can` creates in a network namespace of its own."""
+`pixi run test-all` creates in a network namespace of its own."""
 
 import subprocess
 
