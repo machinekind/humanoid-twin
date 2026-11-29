@@ -1,4 +1,4 @@
-"""Creating and removing the vxcan pairs, which `pixi run test-can` runs as
+"""Creating and removing the vcan buses, which `pixi run test-can` runs as
 root in a network namespace of its own."""
 
 import os
@@ -18,7 +18,7 @@ pytestmark = pytest.mark.skipif(os.geteuid() != 0, reason="needs root; run pixi 
 def ip():
     with IPRoute() as ip:
         yield ip
-        for name in ("twin_can0", "twin_can1", "can0"):
+        for name in BUSES:
             subprocess.run(["ip", "link", "del", name], capture_output=True)
 
 
@@ -28,19 +28,19 @@ def names(ip):
 
 def test_up_and_down(ip):
     can_interfaces.up(ip, BUSES)
-    assert {"can0", "can1", "twin_can0", "twin_can1"} <= names(ip)
+    assert set(BUSES) <= names(ip)
     can_interfaces.down(ip, BUSES)
-    assert not {"can0", "can1", "twin_can0", "twin_can1"} & names(ip)
+    assert not set(BUSES) & names(ip)
 
 
 def test_up_refuses_when_a_name_is_taken(ip):
-    ip.link("add", ifname="can0", kind="vcan")
+    ip.link("add", ifname="can0", kind="dummy")
     with pytest.raises(SystemExit):
         can_interfaces.up(ip, BUSES)
-    assert "twin_can1" not in names(ip)
+    assert "can1" not in names(ip)
 
 
 def test_down_leaves_other_interfaces_alone(ip):
-    ip.link("add", ifname="twin_can0", kind="vcan")
+    ip.link("add", ifname="can0", kind="dummy")
     can_interfaces.down(ip, BUSES)
-    assert "twin_can0" in names(ip)
+    assert "can0" in names(ip)

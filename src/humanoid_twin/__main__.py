@@ -18,9 +18,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--robot-yaml", type=Path, default=CACHE / "robot.yaml")
     parser.add_argument(
-        "--prefix", default="twin_", help="the twin listens on <prefix><bus> for each bus of robot.yaml"
-    )
-    parser.add_argument(
         "--imu", type=Path, default=CACHE / "ttyIMU", help="symlink to the pseudo-terminal of the IMU"
     )
     args = parser.parse_args()
@@ -28,7 +25,7 @@ def main() -> None:
     config = joints.load(args.robot_yaml)
     twin = Twin(twin_model.load(), config)
     mujoco.mj_resetDataKeyframe(twin.model, twin.data, 0)
-    link = CanLink(config, twin.motors, {m.bus: args.prefix + m.bus for m in config.motors})
+    link = CanLink(config, twin.motors, {m.bus: m.bus for m in config.motors})
     imu = Imu(args.imu)
     print(f"IMU on {imu.path}")
     try:

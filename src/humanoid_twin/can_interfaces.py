@@ -1,9 +1,9 @@
 """Create, remove or list the virtual CAN buses between the twin and the robot software.
 
-Each bus of robot.yaml becomes a vxcan pair: the robot software uses the bus
-name, such as can0, and the twin listens on twin_can0. Creating and removing
-needs root. The buses live only in the running kernel, so a reboot removes
-them.
+Each bus of robot.yaml, such as can0, becomes a vcan interface of the same
+name. The robot software and the twin both open it, and each receives the
+frames the other sends. Creating and removing needs root. The buses live only
+in the running kernel, so a reboot removes them.
 
     python -m humanoid_twin.can_interfaces up|down|status [--robot-yaml PATH]
 """
@@ -17,7 +17,6 @@ from pyroute2 import IPRoute
 
 from humanoid_twin import joints
 
-PREFIX = "twin_"
 ROBOT_YAML = Path(__file__).resolve().parents[2] / ".cache/robot.yaml"
 
 
@@ -31,32 +30,28 @@ def _kind(ip: IPRoute, name: str) -> str | None:
 
 
 def up(ip: IPRoute, buses: list[str]) -> None:
-    taken = [name for bus in buses for name in (bus, PREFIX + bus) if _kind(ip, name) is not None]
+    taken = [bus for bus in buses if _kind(ip, bus) is not None]
     if taken:
         sys.exit(f"Not changed: {', '.join(taken)} already exist. Remove them first.")
     for bus in buses:
-        ip.link("add", ifname=PREFIX + bus, kind="vxcan")
-        (twin,) = ip.get_links(ifname=PREFIX + bus)
-        ip.link("set", index=twin.get_attr("IFLA_LINK"), ifname=bus)
-        ip.link("set", ifname=PREFIX + bus, state="up")
+        ip.link("add", ifname=bus, kind="vcan")
         ip.link("set", ifname=bus, state="up")
-        print(f"created {bus} <-> {PREFIX}{bus}")
+        print(f"created {bus}")
 
 
 def down(ip: IPRoute, buses: list[str]) -> None:
     for bus in buses:
-        kind = _kind(ip, PREFIX + bus)
-        if kind == "vxcan":
-            ip.link("del", ifname=PREFIX + bus)  # removes the peer too
-            print(f"removed {bus} <-> {PREFIX}{bus}")
+        kind = _kind(ip, bus)
+        if kind == "vcan":
+            ip.link("del", ifname=bus)
+            print(f"removed {bus}")
         elif kind is not None:
-            print(f"left {PREFIX}{bus} alone: it is not a vxcan interface")
+            print(f"left {bus} alone: it is not a vcan interface")
 
 
 def status(ip: IPRoute, buses: list[str]) -> None:
     for bus in buses:
-        state = "present" if _kind(ip, PREFIX + bus) == "vxcan" else "absent"
-        print(f"{bus} <-> {PREFIX}{bus}: {state}")
+        print(f"{bus}: {'present' if _kind(ip, bus) == 'vcan' else 'absent'}")
 
 
 def main() -> None:
