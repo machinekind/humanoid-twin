@@ -5,7 +5,6 @@ import functools
 import os
 import signal
 import subprocess
-from pathlib import Path
 
 import click
 from pyroute2 import IPRoute
@@ -28,25 +27,15 @@ from humanoid_twin.simulation.twin import Twin
 
 SESSION = Session()
 
-robot_yaml_option = click.option(
-    "--robot-yaml",
-    type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    default=paths.ROBOT_YAML,
-    show_default=True,
-    help="robot.yaml of roboparty_deploy.",
-)
-
-
 @click.group()
 def main() -> None:
     """Virtual twin of the Czesio humanoid."""
 
 
 @main.command()
-@robot_yaml_option
-def run(robot_yaml: Path) -> None:
+def run() -> None:
     """Run the twin for the robot software to drive, until Ctrl+C or stop."""
-    config = robot_config.load(robot_yaml)
+    config = robot_config.load(paths.ROBOT_YAML)
     model = body_model.load()
     body = Body(model)
     motors = [Motor(m.model) for m in config.motors]
@@ -159,27 +148,25 @@ def pad() -> None:
 
 
 @main.command()
-@click.option("--timeout", default=10.0, show_default=True, help="Seconds to wait for the twin to exit.")
-def stop(timeout: float) -> None:
+def stop() -> None:
     """Stop the running twin and switch off the robot computer."""
     if robot_software.switch_off():
         click.echo("switched off the robot computer")
     try:
-        pid = SESSION.stop(timeout)
+        pid = SESSION.stop(timeout=10.0)
     except TimeoutError as e:
         raise click.ClickException(str(e)) from e
     click.echo("no twin is running" if pid is None else f"stopped the twin, process {pid}")
 
 
 @main.group()
-@robot_yaml_option
 @click.pass_context
-def can(ctx: click.Context, robot_yaml: Path) -> None:
+def can(ctx: click.Context) -> None:
     """The virtual CAN buses, one vcan interface per bus of robot.yaml.
 
     They live in the running kernel, so a reboot removes them.
     """
-    ctx.obj = robot_config.load(robot_yaml).buses
+    ctx.obj = robot_config.load(paths.ROBOT_YAML).buses
 
 
 def _need_root() -> None:
@@ -208,12 +195,3 @@ def down(buses: list[str]) -> None:
     with IPRoute() as ip:
         for name in can_interfaces.down(ip, buses):
             click.echo(f"left {name} alone: it is not a vcan interface")
-
-
-@can.command()
-@click.pass_obj
-def status(buses: list[str]) -> None:
-    """Show which buses exist."""
-    with IPRoute() as ip:
-        for bus, exists in can_interfaces.present(ip, buses).items():
-            click.echo(f"{bus}: {'present' if exists else 'absent'}")

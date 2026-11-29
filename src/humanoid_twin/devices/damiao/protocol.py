@@ -29,15 +29,6 @@ def to_float(value: int, low: float, high: float, bits: int) -> float:
     return value * (high - low) / ((1 << bits) - 1) + low
 
 
-def encode_command(c: MitCommand, m: MotorModel) -> bytes:
-    p = to_uint(c.position, -m.position_max, m.position_max, 16)
-    v = to_uint(c.velocity, -m.velocity_max, m.velocity_max, 12)
-    kp = to_uint(c.kp, 0.0, m.kp_max, 12)
-    kd = to_uint(c.kd, 0.0, m.kd_max, 12)
-    t = to_uint(c.torque, -m.torque_max, m.torque_max, 12)
-    return bytes([p >> 8, p & 0xFF, v >> 4, (v & 0xF) << 4 | kp >> 8, kp & 0xFF, kd >> 4, (kd & 0xF) << 4 | t >> 8, t & 0xFF])
-
-
 def decode_command(d: bytes, m: MotorModel) -> MitCommand:
     return MitCommand(
         position=to_float(d[0] << 8 | d[1], -m.position_max, m.position_max, 16),
@@ -62,16 +53,6 @@ def encode_status(s: Status, m: MotorModel) -> bytes:
     v = to_uint(s.velocity, -m.velocity_max, m.velocity_max, 12)
     t = to_uint(s.torque, -m.torque_max, m.torque_max, 12)
     return bytes([s.state << 4 | s.can_id & 0xF, p >> 8, p & 0xFF, v >> 4, (v & 0xF) << 4 | t >> 8, t & 0xFF, TEMPERATURE, TEMPERATURE])
-
-
-def decode_status(d: bytes, m: MotorModel) -> Status:
-    return Status(
-        can_id=d[0] & 0xF,
-        state=State(d[0] >> 4),
-        angle=to_float(d[1] << 8 | d[2], -m.position_max, m.position_max, 16),
-        velocity=to_float(d[3] << 4 | d[4] >> 4, -m.velocity_max, m.velocity_max, 12),
-        torque=to_float((d[4] & 0xF) << 8 | d[5], -m.torque_max, m.torque_max, 12),
-    )
 
 
 def register_target(data: bytes) -> int:
@@ -109,7 +90,8 @@ class Responder:
         if data[:7] != FIXED_PREFIX:
             return None
         m = self.motor
-        return {ENABLE: m.enable, DISABLE: m.disable, SET_ZERO: m.set_zero, CLEAR_ERROR: m.clear_error}.get(data[7])
+        # The emulated motor has no errors, so clearing them only answers.
+        return {ENABLE: m.enable, DISABLE: m.disable, SET_ZERO: m.set_zero, CLEAR_ERROR: lambda: None}.get(data[7])
 
     def _register_request(self, data: bytes) -> bytes | None:
         command, register = data[2], data[3]

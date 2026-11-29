@@ -7,17 +7,10 @@ from humanoid_twin.description.robot_config import MotorModel
 
 
 class State(IntEnum):
-    """The motor state that every reply carries. An error disables the motor."""
+    """The motor state that every reply carries."""
 
     DISABLED = 0x0
     ENABLED = 0x1
-    OVERVOLTAGE = 0x8
-    UNDERVOLTAGE = 0x9
-    OVERCURRENT = 0xA
-    DRIVER_OVERHEATING = 0xB
-    COIL_OVERHEATING = 0xC
-    LOST_COMMUNICATION = 0xD
-    OVERLOAD = 0xE
 
 
 @dataclass
@@ -87,16 +80,10 @@ class Motor:
         self._command = command
 
     def enable(self) -> None:
-        if self._state == State.DISABLED:
-            self._state = State.ENABLED
+        self._state = State.ENABLED
 
     def disable(self) -> None:
-        if self._state == State.ENABLED:
-            self._state = State.DISABLED
-
-    def clear_error(self) -> None:
-        if self._state not in (State.DISABLED, State.ENABLED):
-            self._state = State.DISABLED
+        self._state = State.DISABLED
 
     def set_zero(self) -> None:
         """Make the current rotor angle read as zero."""
