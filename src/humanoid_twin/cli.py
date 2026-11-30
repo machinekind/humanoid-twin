@@ -4,8 +4,10 @@ import contextlib
 import functools
 import os
 import signal
+from collections.abc import Callable
 
 import click
+import mujoco
 from pyroute2 import IPRoute
 
 from humanoid_twin import paths, viewer
@@ -23,13 +25,24 @@ from humanoid_twin.pad.terminal import Terminal, UnsupportedTerminal
 from humanoid_twin.robot_computer import log
 from humanoid_twin.robot_computer.computer import RobotComputer
 from humanoid_twin.robot_computer.software import RobotSoftware
-from humanoid_twin.session import Session, Sharing, TwinAlreadyRunning, TwinNotRunning
+from humanoid_twin.session import Session, SharedState, Sharing, TwinAlreadyRunning, TwinNotRunning
 from humanoid_twin.simulation.actuation import Actuation
 from humanoid_twin.simulation.body import Body
 from humanoid_twin.simulation.loop import RealTimeLoop
 from humanoid_twin.simulation.twin import Twin
 
 SESSION = Session()
+NO_TWIN = "no twin is running; start it with humanoid-twin run"
+
+
+@functools.cache
+def _config() -> robot_config.RobotConfig:
+    return robot_config.load(paths.ROBOT_YAML)
+
+
+@functools.cache
+def _model() -> mujoco.MjModel:
+    return body_model.load()
 
 @click.group()
 def main() -> None:
@@ -39,8 +52,8 @@ def main() -> None:
 @main.command()
 def run() -> None:
     """Run the twin for the robot software to drive, until Ctrl+C or stop."""
-    config = robot_config.load(paths.ROBOT_YAML)
-    model = body_model.load()
+    config = _config()
+    model = _model()
     body = Body(model)
     motors = [Motor(m.model) for m in config.motors]
     twin = Twin(body, Actuation(config), motors)
@@ -60,15 +73,14 @@ def run() -> None:
 @main.command()
 def view() -> None:
     """Show the running twin."""
-    model = body_model.load()
-    viewer.watch(model, _attach(model), lambda: SESSION.running_pid() is not None)
+    viewer.watch(_model(), _attach(), lambda: SESSION.running_pid() is not None)
 
 
-def _attach(model):
+def _attach() -> SharedState:
     try:
-        return SESSION.attach(model)
+        return SESSION.attach(_model())
     except TwinNotRunning as e:
-        raise click.ClickException("no twin is running; start it with humanoid-twin run") from e
+        raise click.ClickException(NO_TWIN) from e
 
 
 @main.command()
@@ -80,25 +92,17 @@ def robot(policy: str, verbose: bool) -> None:
     The robot software starts again whenever it ends, for example after a
     safety stop. Ctrl+C stops it and switches off the robot computer.
     """
-    if SESSION.running_pid() is None:
-        raise click.ClickException("no twin is running; start it with humanoid-twin run")
+    _require_twin()
     _require_buses()
     computer = RobotComputer()
     software = RobotSoftware(computer, policy)
-    try:
-        computer.switch_on(SESSION.imu_link.resolve())
-    except RuntimeError as e:
-        raise click.ClickException(f"the robot computer did not start: {e}") from e
+    _switch_on(computer)
     if software.running():
         raise click.ClickException("the robot software already runs")
-
-    def show(line: str) -> None:
-        shown = line if verbose else log.event(line)
-        if shown:
-            click.echo(shown)
-
     try:
-        software.supervise(show, on_restart=lambda: click.echo("robot software stopped, starting it again"))
+        software.supervise(
+            _log_printer(verbose), on_restart=lambda: click.echo("robot software stopped, starting it again")
+        )
         click.echo("the robot computer was switched off")
     except KeyboardInterrupt:
         # pixi passes Ctrl+C on as a second SIGINT, which must not cut the shutdown short.
@@ -108,23 +112,39 @@ def robot(policy: str, verbose: bool) -> None:
         click.echo("switched off the robot computer")
 
 
+def _require_twin() -> None:
+    if SESSION.running_pid() is None:
+        raise click.ClickException(NO_TWIN)
+
+
 def _require_buses() -> None:
-    buses = robot_config.load(paths.ROBOT_YAML).buses
     with IPRoute() as ip:
-        missing = [bus for bus, exists in can_interfaces.present(ip, buses).items() if not exists]
+        present = can_interfaces.present(ip, _config().buses)
+    missing = [bus for bus, exists in present.items() if not exists]
     if missing:
         raise click.ClickException(f"{', '.join(missing)} missing; create the buses with humanoid-twin can up")
 
 
-@functools.cache
-def _body_model():
-    return body_model.load()
+def _switch_on(computer: RobotComputer) -> None:
+    try:
+        computer.switch_on(SESSION.imu_link.resolve())
+    except RuntimeError as e:
+        raise click.ClickException(f"the robot computer did not start: {e}") from e
+
+
+def _log_printer(verbose: bool) -> Callable[[str], None]:
+    def show(line: str) -> None:
+        shown = line if verbose else log.event(line)
+        if shown:
+            click.echo(shown)
+
+    return show
 
 
 def _switch_harness() -> str:
     """Switch the harness of the running twin and say what it is now."""
     try:
-        state = SESSION.attach(_body_model())
+        state = SESSION.attach(_model())
     except TwinNotRunning:
         return "no twin is running"
     state.harness = not state.harness
@@ -166,7 +186,7 @@ def can(ctx: click.Context) -> None:
 
     They live in the running kernel, so a reboot removes them.
     """
-    ctx.obj = robot_config.load(paths.ROBOT_YAML).buses
+    ctx.obj = _config().buses
 
 
 def _need_root() -> None:
