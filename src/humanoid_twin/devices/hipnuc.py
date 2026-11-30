@@ -6,10 +6,8 @@ little-endian.
 """
 
 import binascii
-import os
 import struct
-import tty
-from pathlib import Path
+from typing import Protocol
 
 import numpy as np
 
@@ -50,41 +48,19 @@ def hi91(reading: ImuReading, time: float) -> bytes:
     )
 
 
-class ImuPort:
-    """A pseudo-terminal that the robot software opens as the serial port of the IMU.
+class Port(Protocol):
+    def write(self, data: bytes) -> None: ...
 
-    path becomes a symlink to the terminal. The port sends the IMU readings
-    of the body at the rate of the IMU.
-    """
 
-    def __init__(self, path: Path, body: Body):
+class Imu:
+    """The device that sends the IMU readings of the body through a port at
+    the rate of the IMU."""
+
+    def __init__(self, port: Port, body: Body):
+        self._port = port
         self._body = body
         self._periodic = Periodic(1 / RATE)
-        self._master, self._slave = os.openpty()
-        tty.setraw(self._slave)
-        os.set_blocking(self._master, False)
-        self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.unlink(missing_ok=True)
-        self.path.symlink_to(os.ttyname(self._slave))
 
     def update(self, time: float) -> None:
         if self._periodic.due(time):
-            self.send(self._body.imu(), time)
-
-    def send(self, reading: ImuReading, time: float) -> None:
-        try:
-            os.write(self._master, frame(hi91(reading, time)))
-        except BlockingIOError:
-            pass  # Nobody reads the port, and its buffer is full.
-
-    def close(self) -> None:
-        self.path.unlink(missing_ok=True)
-        os.close(self._master)
-        os.close(self._slave)
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        self.close()
+            self._port.write(frame(hi91(self._body.imu(), time)))

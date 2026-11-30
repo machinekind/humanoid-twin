@@ -1,6 +1,6 @@
 """The roboparty_deploy motor and IMU drivers against the emulated devices.
 
-`pixi run test-all` builds the drivers and provides the vcan interface. The
+`pixi run test` builds the drivers and provides the vcan interface. The
 drivers run in a process of their own, because their calls hold the Python GIL
 while they wait for the device.
 """
@@ -19,6 +19,7 @@ from humanoid_twin.description.robot_config import DM_J4340P, MotorConfig, Robot
 from humanoid_twin.devices import hipnuc
 from humanoid_twin.devices.damiao.bus import MotorBus
 from humanoid_twin.devices.damiao.motor import Motor, State
+from humanoid_twin.devices.pty import PseudoTerminal
 from humanoid_twin.simulation.body import ImuReading
 
 ROTOR_ANGLE = 0.25
@@ -47,7 +48,7 @@ def test_motor_driver_controls_the_emulated_motor(vcan):
     pytest.importorskip("motors_py")
     config = RobotConfig((MotorConfig(1, "can0", DM_J4340P, 1.0, 0.0, 0),), 16, (0, 0, 0, 0))
     motor = Motor(DM_J4340P)
-    bus = MotorBus(config, [motor], {"can0": vcan})
+    bus = MotorBus.open(config, [motor], {"can0": vcan})
     responder = bus.responder("can0", 1)
     states = []
     stop = threading.Event()
@@ -99,12 +100,12 @@ def test_imu_driver_reads_the_emulated_imu(tmp_path):
     quat = np.array([0.9659258, 0.0, 0.258819, 0.0])
     gyro = np.array([0.1, -0.2, 0.3])
     acc = np.array([0.5, 0.0, 9.8])
-    port = hipnuc.ImuPort(tmp_path / "ttyIMU", body=None)
+    port = PseudoTerminal(tmp_path / "ttyIMU")
     stop = threading.Event()
 
     def stream():
         while not stop.is_set():
-            port.send(ImuReading(quat, gyro, acc), time.monotonic())
+            port.write(hipnuc.frame(hipnuc.hi91(ImuReading(quat, gyro, acc), time.monotonic())))
             time.sleep(1 / hipnuc.RATE)
 
     thread = threading.Thread(target=stream)

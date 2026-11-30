@@ -12,17 +12,23 @@ from humanoid_twin.devices.damiao.protocol import (
 
 
 class MotorBus:
-    """Answers every frame on the buses of robot.yaml for the motor it addresses.
+    """Answers every frame on the buses of robot.yaml for the motor it addresses."""
 
-    It listens on the interface of each bus name, unless interfaces maps a bus
-    name to another interface.
-    """
-
-    def __init__(self, config: RobotConfig, motors: list[Motor], interfaces: dict[str, str] | None = None):
-        interfaces = interfaces or {}
-        self._buses = {name: can.Bus(interface="socketcan", channel=interfaces.get(name, name)) for name in config.buses}
+    def __init__(self, buses: dict[str, can.BusABC], config: RobotConfig, motors: list[Motor]):
+        self._buses = buses
         self._responders = {(m.bus, m.can_id): Responder(m.can_id, motor) for m, motor in zip(config.motors, motors)}
         self._reply_offset = config.master_id_offset
+
+    @classmethod
+    def open(cls, config: RobotConfig, motors: list[Motor], interfaces: dict[str, str] | None = None) -> "MotorBus":
+        """Listen on the SocketCAN interface of each bus name, unless
+        interfaces maps a bus name to another interface."""
+        interfaces = interfaces or {}
+        return cls(
+            {name: can.Bus(interface="socketcan", channel=interfaces.get(name, name)) for name in config.buses},
+            config,
+            motors,
+        )
 
     @property
     def commands(self) -> int:

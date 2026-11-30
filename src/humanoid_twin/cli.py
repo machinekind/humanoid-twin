@@ -16,7 +16,8 @@ from humanoid_twin.description import robot_config
 from humanoid_twin.devices import vcan as can_interfaces
 from humanoid_twin.devices.damiao.bus import MotorBus
 from humanoid_twin.devices.damiao.motor import Motor
-from humanoid_twin.devices.hipnuc import ImuPort
+from humanoid_twin.devices.hipnuc import Imu
+from humanoid_twin.devices.pty import PseudoTerminal
 from humanoid_twin.events import HardwareEvents
 from humanoid_twin.robot_computer import computer as robot_software
 from humanoid_twin.session import Session, Sharing, TwinAlreadyRunning, TwinNotRunning
@@ -52,10 +53,10 @@ def run(robot_yaml: Path) -> None:
     twin = Twin(body, Actuation(config), motors)
     try:
         hosting = SESSION.host(model)
-        with hosting as state, MotorBus(config, motors) as bus, ImuPort(SESSION.imu_link, body) as imu:
-            click.echo(f"IMU on {imu.path}")
+        with hosting as state, MotorBus.open(config, motors) as bus, PseudoTerminal(SESSION.imu_link) as imu_port:
+            click.echo(f"IMU on {imu_port.path}")
             events = HardwareEvents(click.echo, body, motors, bus, robot_software.computer_on)
-            loop = RealTimeLoop(twin, [bus, imu, Sharing(state, body), events])
+            loop = RealTimeLoop(twin, [bus, Imu(imu_port, body), Sharing(state, body), events])
             signal.signal(signal.SIGTERM, lambda *_: loop.stop())
             with contextlib.suppress(KeyboardInterrupt):
                 loop.run()
