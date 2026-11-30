@@ -1,14 +1,18 @@
 """The CAN buses on which the emulated motors answer the robot software."""
 
+from typing import TYPE_CHECKING
+
 import can
 
-from humanoid_twin.description.robot_config import RobotConfig
-from humanoid_twin.devices.damiao.motor import Motor
 from humanoid_twin.devices.damiao.protocol import (
     REGISTER_ID,
     Responder,
     register_target,
 )
+
+if TYPE_CHECKING:
+    from humanoid_twin.description.robot_config import RobotConfig
+    from humanoid_twin.devices.damiao.motor import Motor
 
 
 class MotorBus:
@@ -22,7 +26,7 @@ class MotorBus:
         self._reply_offset = config.master_id_offset
 
     @classmethod
-    def open(cls, config: RobotConfig, motors: list[Motor], interfaces: dict[str, str] | None = None) -> "MotorBus":
+    def open(cls, config: RobotConfig, motors: list[Motor], interfaces: dict[str, str] | None = None) -> MotorBus:
         """Listen on the SocketCAN interface of each bus name, unless
         interfaces maps a bus name to another interface."""
         interfaces = interfaces or {}

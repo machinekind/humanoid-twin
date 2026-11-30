@@ -1,10 +1,13 @@
 """The humanoid-twin command."""
 
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import click
 
 from humanoid_twin.programs import Refused, buses, pad, robot, twin, view
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def _run(program: Callable[..., None], *args) -> None:

@@ -7,11 +7,14 @@ through the rods of the linkage.
 """
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from humanoid_twin.description.ankle import Linkage
-from humanoid_twin.description.robot_config import AnkleMotors, RobotConfig
+
+if TYPE_CHECKING:
+    from humanoid_twin.description.robot_config import AnkleMotors, RobotConfig
 
 
 @dataclass(frozen=True)

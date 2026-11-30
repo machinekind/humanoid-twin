@@ -1,7 +1,7 @@
 """The virtual CAN buses, one vcan interface per bus of robot.yaml."""
 
 import os
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from pyroute2 import IPRoute
 
@@ -9,6 +9,9 @@ from humanoid_twin import paths
 from humanoid_twin.description import robot_config
 from humanoid_twin.devices import vcan
 from humanoid_twin.programs import Refused
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def create(echo: Callable[[str], None]) -> None:

@@ -9,14 +9,19 @@ import contextlib
 import os
 import signal
 import time
-from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import mujoco
 import numpy as np
 
 from humanoid_twin.paths import CACHE
-from humanoid_twin.simulation.body import Body
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    import mujoco
+
+    from humanoid_twin.simulation.body import Body
 
 
 class TwinNotRunning(Exception):
@@ -87,7 +92,7 @@ class Session:
         try:
             pid = int(self.pid_file.read_text())
             command = Path(f"/proc/{pid}/cmdline").read_bytes()
-        except (FileNotFoundError, ValueError):
+        except FileNotFoundError, ValueError:
             return None
         return pid if b"humanoid" in command else None
 

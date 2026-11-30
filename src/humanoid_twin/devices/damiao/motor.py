@@ -2,8 +2,10 @@
 
 from dataclasses import dataclass
 from enum import IntEnum
+from typing import TYPE_CHECKING
 
-from humanoid_twin.description.robot_config import MotorModel
+if TYPE_CHECKING:
+    from humanoid_twin.description.robot_config import MotorModel
 
 
 class State(IntEnum):

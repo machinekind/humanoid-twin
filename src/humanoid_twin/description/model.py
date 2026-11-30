@@ -1,10 +1,13 @@
 """The Roboto Origin model of the twin: rpo.xml of RoboParty with a harness."""
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import mujoco
 
 from humanoid_twin.paths import RPO_XML
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 BASE_BODY = "base_link"
 HARNESS = "harness"

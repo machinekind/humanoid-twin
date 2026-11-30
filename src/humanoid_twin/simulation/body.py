@@ -1,11 +1,13 @@
 """The robot in MuJoCo, seen through its actuated joints, its IMU and its harness."""
 
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import mujoco
-import numpy as np
 
 from humanoid_twin.description.model import HARNESS
+
+if TYPE_CHECKING:
+    import numpy as np
 
 
 class ImuReading(NamedTuple):

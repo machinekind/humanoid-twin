@@ -1,9 +1,12 @@
 """The motors of the robot as robot.yaml of roboparty_deploy lists them."""
 
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @dataclass(frozen=True)

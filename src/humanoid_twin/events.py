@@ -1,12 +1,16 @@
 """Changes in the emulated hardware, reported once each."""
 
 from collections import Counter
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
-from humanoid_twin.devices.damiao.bus import MotorBus
-from humanoid_twin.devices.damiao.motor import Motor
-from humanoid_twin.simulation.body import Body
 from humanoid_twin.simulation.loop import Periodic
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from humanoid_twin.devices.damiao.bus import MotorBus
+    from humanoid_twin.devices.damiao.motor import Motor
+    from humanoid_twin.simulation.body import Body
 
 PERIOD = 0.2
 

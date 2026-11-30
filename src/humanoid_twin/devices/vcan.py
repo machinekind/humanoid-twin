@@ -6,7 +6,10 @@ frames the other sends. Creating and removing needs root. The buses live only
 in the running kernel, so a reboot removes them.
 """
 
-from pyroute2 import IPRoute
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pyroute2 import IPRoute
 
 
 class NamesTaken(Exception):

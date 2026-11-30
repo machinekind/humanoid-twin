@@ -2,7 +2,7 @@
 
 import contextlib
 import signal
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from humanoid_twin import paths
 from humanoid_twin.description import model as body_model
@@ -19,6 +19,9 @@ from humanoid_twin.simulation.actuation import Actuation
 from humanoid_twin.simulation.body import Body
 from humanoid_twin.simulation.loop import RealTimeLoop
 from humanoid_twin.simulation.twin import Twin
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 STOP_TIMEOUT = 10.0
 

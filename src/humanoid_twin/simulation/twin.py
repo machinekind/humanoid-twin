@@ -1,12 +1,14 @@
 """The body driven by its motors."""
 
-from collections.abc import Sequence
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 
-from humanoid_twin.simulation.actuation import Actuation
-from humanoid_twin.simulation.body import Body
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from humanoid_twin.simulation.actuation import Actuation
+    from humanoid_twin.simulation.body import Body
 
 
 class Motor(Protocol):

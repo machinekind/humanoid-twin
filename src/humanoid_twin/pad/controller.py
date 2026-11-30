@@ -5,11 +5,17 @@ Q and E turn while held. X, A, B and Y stay pressed as long as the keys. H
 switches the harness of the twin.
 """
 
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
-from humanoid_twin.pad.gamepad import Gamepad, Motion
-from humanoid_twin.pad.keys import PRESS, REPEAT, Key
-from humanoid_twin.pad.terminal import Terminal
+from humanoid_twin.pad.gamepad import Motion
+from humanoid_twin.pad.keys import PRESS, REPEAT
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from humanoid_twin.pad.gamepad import Gamepad
+    from humanoid_twin.pad.keys import Key
+    from humanoid_twin.pad.terminal import Terminal
 
 HELP = "hold:  X A B Y  buttons   arrows  walk, Shift faster   Q E  turn   H  harness   Esc or Ctrl+C  quit"
 SLOW, FAST = 0.5, 1.0

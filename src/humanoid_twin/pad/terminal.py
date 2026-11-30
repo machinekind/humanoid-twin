@@ -6,8 +6,12 @@ import select
 import sys
 import termios
 import tty
+from typing import TYPE_CHECKING
 
-from humanoid_twin.pad.keys import Key, parse
+from humanoid_twin.pad.keys import parse
+
+if TYPE_CHECKING:
+    from humanoid_twin.pad.keys import Key
 
 SUPPORTED = "kitty, foot, Ghostty, Alacritty or WezTerm with enable_kitty_keyboard"
 # Disambiguate keys, report press, repeat and release, and report every key as an escape code.

@@ -3,7 +3,7 @@ name = "humanoid-twin"
 version = "0.1.0"
 description = "Virtual twin of the Czesio humanoid in MuJoCo"
 license = "MIT"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = ["click>=8", "evdev>=1", "glfw>=2", "mujoco>=3.17", "numpy>=2", "python-can>=4", "pyroute2>=0.9", "pyyaml>=6"]
 
 [project.scripts]
@@ -23,4 +23,7 @@ testpaths = ["tests"]
 line-length = 120
 
 [tool.ruff.lint]
-extend-select = ["I", "B"]
+extend-select = ["I", "B", "TC"]
+
+[tool.ruff.lint.flake8-type-checking]
+strict = true

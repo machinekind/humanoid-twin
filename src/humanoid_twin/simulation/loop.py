@@ -1,9 +1,10 @@
 """The twin in real time, with the devices that connect it to the outside."""
 
 import time
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
-from humanoid_twin.simulation.twin import Twin
+if TYPE_CHECKING:
+    from humanoid_twin.simulation.twin import Twin
 
 # The simulation clock restarts from the wall clock when it falls further
 # behind, for example after a slow step.

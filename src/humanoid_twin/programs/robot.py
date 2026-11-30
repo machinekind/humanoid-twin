@@ -1,7 +1,7 @@
 """The robot computer with the robot software, which drives the running twin."""
 
 import signal
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from pyroute2 import IPRoute
 
@@ -13,6 +13,9 @@ from humanoid_twin.robot_computer import log
 from humanoid_twin.robot_computer.computer import RobotComputer
 from humanoid_twin.robot_computer.software import RobotSoftware
 from humanoid_twin.session import Session
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def run(policy: str, verbose: bool, echo: Callable[[str], None]) -> None:

@@ -7,12 +7,14 @@ little-endian.
 
 import binascii
 import struct
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 
-from humanoid_twin.simulation.body import Body, ImuReading
 from humanoid_twin.simulation.loop import Periodic
+
+if TYPE_CHECKING:
+    from humanoid_twin.simulation.body import Body, ImuReading
 
 RATE = 500.0
 GRAVITY = 9.8  # the driver converts the acceleration from g with this value

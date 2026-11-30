@@ -12,7 +12,7 @@ def vcan():
     try:
         subprocess.run(["ip", "link", "add", INTERFACE, "type", "vcan"], check=True, capture_output=True)
         subprocess.run(["ip", "link", "set", INTERFACE, "up"], check=True, capture_output=True)
-    except (subprocess.CalledProcessError, FileNotFoundError):
+    except subprocess.CalledProcessError, FileNotFoundError:
         pytest.skip("cannot create a vcan interface")
     yield INTERFACE
     subprocess.run(["ip", "link", "del", INTERFACE], check=False)

@@ -6,10 +6,13 @@ after a safety stop.
 """
 
 import subprocess
-from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from humanoid_twin.robot_computer.computer import RobotComputer
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from humanoid_twin.robot_computer.computer import RobotComputer
 
 SCRIPT = Path(__file__).with_name("robot-software.sh")
 PID_FILE = "/tmp/robot-software.pid"  # the process group of the running software, in the container

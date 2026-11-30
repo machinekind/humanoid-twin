@@ -2334,4 +2334,4 @@ packages:
   - python-can>=4
   - pyroute2>=0.9
   - pyyaml>=6
-  requires_python: '>=3.12'
+  requires_python: '>=3.14'

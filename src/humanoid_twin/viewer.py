@@ -2,14 +2,18 @@
 
 import threading
 import time
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import glfw
 import mujoco
 import mujoco.viewer
 
 from humanoid_twin.description.model import BASE_BODY, HARNESS
-from humanoid_twin.session import SharedState
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from humanoid_twin.session import SharedState
 
 PERIOD = 1 / 60
 # The camera follows the base and looks at the robot from the front and its left side.

@@ -9,9 +9,13 @@ linearly over the range and truncated, as the roboparty_deploy driver does.
 
 import struct
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from humanoid_twin.description.robot_config import MotorModel
-from humanoid_twin.devices.damiao.motor import MitCommand, Motor, State
+from humanoid_twin.devices.damiao.motor import MitCommand
+
+if TYPE_CHECKING:
+    from humanoid_twin.description.robot_config import MotorModel
+    from humanoid_twin.devices.damiao.motor import Motor, State
 
 REGISTER_ID = 0x7FF
 FIXED_PREFIX = b"\xff" * 7

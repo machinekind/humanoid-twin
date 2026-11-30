@@ -9,10 +9,13 @@ tells the twin that it is on.
 """
 
 import time
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from humanoid_twin.paths import CACHE
 from humanoid_twin.robot_computer import docker
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 IMAGE = "humanoid-twin-robot:humble"
 IMU = "/dev/ttyUSB0"
