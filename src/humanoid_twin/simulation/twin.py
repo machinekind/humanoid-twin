@@ -17,13 +17,17 @@ class Motor(Protocol):
 
 class Twin:
     def __init__(self, body: Body, actuation: Actuation, motors: Sequence[Motor]):
-        if body.model.nu != len(motors):
-            raise ValueError(f"the model has {body.model.nu} actuators, but there are {len(motors)} motors")
-        self.body = body
+        if body.actuated_joints != len(motors):
+            raise ValueError(f"the body has {body.actuated_joints} actuated joints, but there are {len(motors)} motors")
+        self._body = body
         self._actuation = actuation
         self._motors = motors
 
+    @property
+    def time(self) -> float:
+        return self._body.time
+
     def step(self) -> None:
-        reading = self._actuation.read(*self.body.joints())
+        reading = self._actuation.read(*self._body.joints())
         torque = np.array([m.drive(a, v) for m, a, v in zip(self._motors, reading.angle, reading.velocity)])
-        self.body.step(self._actuation.joint_torque(torque, reading))
+        self._body.step(self._actuation.joint_torque(torque, reading))

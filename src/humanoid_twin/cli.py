@@ -46,11 +46,12 @@ def main() -> None:
 def run(robot_yaml: Path) -> None:
     """Run the twin for the robot software to drive, until Ctrl+C or stop."""
     config = robot_config.load(robot_yaml)
-    body = Body(body_model.load())
+    model = body_model.load()
+    body = Body(model)
     motors = [Motor(m.model) for m in config.motors]
     twin = Twin(body, Actuation(config), motors)
     try:
-        hosting = SESSION.host(body.model)
+        hosting = SESSION.host(model)
         with hosting as state, MotorBus(config, motors) as bus, ImuPort(SESSION.imu_link, body) as imu:
             click.echo(f"IMU on {imu.path}")
             events = HardwareEvents(click.echo, body, motors, bus, robot_software.computer_on)

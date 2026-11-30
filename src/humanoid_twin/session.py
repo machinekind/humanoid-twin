@@ -1,8 +1,8 @@
 """The files through which the processes of a running twin find each other.
 
 The twin records its process in a PID file and shares its state in a
-memory-mapped file. It writes the time and the positions of the body there,
-and the viewer and the pad switch the harness through it.
+memory-mapped file. It writes the time and the pose of the body there, and
+the viewer and the pad switch the harness through it.
 """
 
 import contextlib
@@ -15,7 +15,6 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from humanoid_twin.description.model import HARNESS
 from humanoid_twin.paths import CACHE
 from humanoid_twin.simulation.body import Body
 
@@ -29,41 +28,52 @@ class TwinAlreadyRunning(Exception):
 
 
 class SharedState:
+    """The time, the harness and the pose of the body, in a memory-mapped file."""
+
+    _TIME, _HARNESS, _POSE = 0, 1, 2
+
     def __init__(self, path: Path, model: mujoco.MjModel, create: bool):
-        size = 1 + model.nq + model.neq
+        size = self._POSE + model.nq
         if create:
             self._array = np.memmap(path, dtype=np.float64, mode="w+", shape=(size,))
         else:
             self._array = np.memmap(path, dtype=np.float64, mode="r+")
             if self._array.size != size:
                 raise ValueError(f"{path} does not match the model")
-        self.time = self._array[0:1]
-        self.qpos = self._array[1 : 1 + model.nq]
-        self.eq_active = self._array[1 + model.nq :]
-        self._harness = model.equality(HARNESS).id
+
+    @property
+    def time(self) -> float:
+        return float(self._array[self._TIME])
+
+    def pose(self) -> np.ndarray:
+        """The positions of the base and all joints, as qpos of the model."""
+        return self._array[self._POSE :].copy()
+
+    def publish(self, time: float, pose: np.ndarray) -> None:
+        self._array[self._POSE :] = pose
+        self._array[self._TIME] = time
 
     @property
     def harness(self) -> bool:
-        return bool(self.eq_active[self._harness])
+        return bool(self._array[self._HARNESS])
 
     @harness.setter
     def harness(self, on: bool) -> None:
-        self.eq_active[self._harness] = on
+        self._array[self._HARNESS] = on
 
 
 class Sharing:
-    """The device that shares the body and takes the switched equality
-    constraints, such as the harness, back from the shared state."""
+    """The device that shares the body and takes the harness back from the
+    shared state."""
 
     def __init__(self, state: SharedState, body: Body):
         self._state = state
         self._body = body
-        state.eq_active[:] = body.data.eq_active
+        state.harness = body.harness
 
     def update(self, time: float) -> None:
-        self._body.data.eq_active[:] = self._state.eq_active
-        self._state.qpos[:] = self._body.data.qpos
-        self._state.time[0] = time
+        self._body.harness = self._state.harness
+        self._state.publish(time, self._body.pose())
 
 
 class Session:

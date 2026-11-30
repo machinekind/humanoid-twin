@@ -7,9 +7,8 @@ from collections.abc import Callable
 import glfw
 import mujoco
 import mujoco.viewer
-import numpy as np
 
-from humanoid_twin.description.model import BASE_BODY
+from humanoid_twin.description.model import BASE_BODY, HARNESS
 from humanoid_twin.session import SharedState
 
 PERIOD = 1 / 60
@@ -24,30 +23,27 @@ def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], 
     """Show the shared state until the window closes or the twin stops.
 
     The window opens with the scene alone. Tab and Shift+Tab show the side
-    panels. Toggling an equality constraint, such as the harness, in the
-    Equality section of the right panel toggles it in the twin.
+    panels. Toggling the harness in the Equality section of the right panel
+    toggles it in the twin.
     """
     # On Wayland, GLFW otherwise loads the system libdecor, whose GTK plugin
     # fails against the libraries of the Pixi environment.
     glfw.init_hint(glfw.WAYLAND_LIBDECOR, glfw.WAYLAND_DISABLE_LIBDECOR)
     data = mujoco.MjData(model)
-    shown = state.eq_active.copy()
+    harness = model.equality(HARNESS).id
+    shown = state.harness
     before = set(threading.enumerate())
     with mujoco.viewer.launch_passive(model, data, show_left_ui=False, show_right_ui=False) as window:
         with window.lock():
-            window.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
-            window.cam.trackbodyid = model.body(BASE_BODY).id
-            window.cam.distance = CAMERA_DISTANCE
-            window.cam.azimuth = CAMERA_AZIMUTH
-            window.cam.elevation = CAMERA_ELEVATION
+            _follow_base(window.cam, model)
         while window.is_running() and twin_running():
             with window.lock():
-                if not np.array_equal(data.eq_active, shown):
-                    state.eq_active[:] = data.eq_active
-                shown = state.eq_active.copy()
-                data.eq_active[:] = shown
-                data.qpos[:] = state.qpos
-                data.time = state.time[0]
+                if data.eq_active[harness] != shown:
+                    state.harness = bool(data.eq_active[harness])
+                shown = state.harness
+                data.eq_active[harness] = shown
+                data.qpos[:] = state.pose()
+                data.time = state.time
                 mujoco.mj_forward(model, data)
             window.sync()
             time.sleep(PERIOD)
@@ -55,3 +51,11 @@ def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], 
     # Exiting the interpreter while it still renders crashes the process.
     for thread in set(threading.enumerate()) - before:
         thread.join(CLOSE_TIMEOUT)
+
+
+def _follow_base(camera: mujoco.MjvCamera, model: mujoco.MjModel) -> None:
+    camera.type = mujoco.mjtCamera.mjCAMERA_TRACKING
+    camera.trackbodyid = model.body(BASE_BODY).id
+    camera.distance = CAMERA_DISTANCE
+    camera.azimuth = CAMERA_AZIMUTH
+    camera.elevation = CAMERA_ELEVATION

@@ -10,6 +10,11 @@ from humanoid_twin.simulation.twin import Twin
 MAX_LAG = 0.1
 
 
+# Lets a time that falls on the end of a period start the next one despite
+# rounding.
+ROUNDING = 1e-9
+
+
 class Device(Protocol):
     def update(self, time: float) -> None:
         """Exchange data with the outside before the time step at time."""
@@ -24,7 +29,7 @@ class Periodic:
         self._tick = -1
 
     def due(self, time: float) -> bool:
-        tick = int(time / self._period + 1e-9)
+        tick = int(time / self._period + ROUNDING)
         if tick == self._tick:
             return False
         self._tick = tick
@@ -42,15 +47,15 @@ class RealTimeLoop:
         self._stopping = True
 
     def run(self) -> None:
-        body = self._twin.body
-        start = time.perf_counter() - body.time
+        twin = self._twin
+        start = time.perf_counter() - twin.time
         while not self._stopping:
             now = time.perf_counter() - start
-            if now - body.time > MAX_LAG:
-                start = time.perf_counter() - body.time
-                now = body.time
-            while body.time < now:
+            if now - twin.time > MAX_LAG:
+                start = time.perf_counter() - twin.time
+                now = twin.time
+            while twin.time < now:
                 for device in self._devices:
-                    device.update(body.time)
-                self._twin.step()
-            time.sleep(max(0.0, body.time - (time.perf_counter() - start)))
+                    device.update(twin.time)
+                twin.step()
+            time.sleep(max(0.0, twin.time - (time.perf_counter() - start)))
