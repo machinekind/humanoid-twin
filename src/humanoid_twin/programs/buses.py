@@ -13,6 +13,8 @@ from humanoid_twin.programs import Refused
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+NO_VCAN_MODULE = "the kernel has no vcan module; install the package of your distribution that provides it"
+
 
 def create(echo: Callable[[str], None]) -> None:
     """Create the buses, unless any name is taken."""
@@ -22,6 +24,8 @@ def create(echo: Callable[[str], None]) -> None:
             vcan.up(ip, buses)
         except vcan.NamesTaken as e:
             raise Refused(f"not changed: {', '.join(e.args[0])} already exist") from e
+        except vcan.NoVcanModule as e:
+            raise Refused(NO_VCAN_MODULE) from e
     echo(f"created {', '.join(buses)}")
 
 

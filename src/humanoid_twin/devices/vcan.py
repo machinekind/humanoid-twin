@@ -6,7 +6,10 @@ frames the other sends. Creating and removing needs root. The buses live only
 in the running kernel, so a reboot removes them.
 """
 
+import errno
 from typing import TYPE_CHECKING
+
+from pyroute2 import NetlinkError
 
 if TYPE_CHECKING:
     from pyroute2 import IPRoute
@@ -14,6 +17,10 @@ if TYPE_CHECKING:
 
 class NamesTaken(Exception):
     """Interfaces with the bus names exist already."""
+
+
+class NoVcanModule(Exception):
+    """The kernel cannot load the vcan module."""
 
 
 def _kind(ip: IPRoute, name: str) -> str | None:
@@ -31,7 +38,12 @@ def up(ip: IPRoute, buses: list[str]) -> None:
     if taken:
         raise NamesTaken(taken)
     for bus in buses:
-        ip.link("add", ifname=bus, kind="vcan")
+        try:
+            ip.link("add", ifname=bus, kind="vcan")
+        except NetlinkError as e:
+            if e.code == errno.EOPNOTSUPP:
+                raise NoVcanModule from e
+            raise
         ip.link("set", ifname=bus, state="up")
 
 
