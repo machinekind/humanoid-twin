@@ -2,9 +2,17 @@
 
 A virtual twin of [Czesio](https://github.com/machinekind/humanoid), a
 humanoid based on Roboto Origin. The robot software, `roboparty_deploy`, runs
-unchanged against a MuJoCo simulation. The twin emulates the Damiao motors on
-virtual CAN buses and the IMU on a pseudo-terminal. A policy is then tested
-through the same drivers, threads, gamepad and safety checks as on the robot.
+unchanged against a MuJoCo simulation of the
+[`rpo.xml`](docs/robot-model.md) model, so a policy goes through the same
+drivers, gamepad and safety checks as on the robot. The twin puts Linux
+devices in place of the robot hardware:
+
+| On the robot | In the twin |
+| --- | --- |
+| RDK X5, the robot computer | The [Roboto Origin Runtime](https://github.com/AntonVynohradov/Roboto-Origin-Runtime) container |
+| The four CAN channels of the `RBE_Board`, one per limb, with the Damiao motors | Virtual CAN interfaces `can0` to `can3`, on which the twin answers for the motors |
+| HiPNUC IMU on USB | A pseudo-terminal in place of its serial port |
+| Gamepad receiver | A virtual gamepad, driven by keys held in a terminal |
 
 ## Run
 
@@ -35,10 +43,6 @@ robot computer, the
 container. Its first start builds the container image. `view` shows the twin.
 `pad` turns keys held in its terminal into a gamepad and lists the keys.
 `pixi run stop` stops the twin and the robot computer.
-
-The robot model is RoboParty's `rpo.xml`, from the
-[`roboto_origin`](https://github.com/Roboparty/roboto_origin) revision that
-[Czesio](https://github.com/machinekind/humanoid) pins.
 
 ## Licence
 
