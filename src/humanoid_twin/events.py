@@ -35,26 +35,23 @@ class HardwareEvents:
     def update(self, time: float) -> None:
         if not self._periodic.due(time):
             return
-        for name, now in self._observe().items():
+        commands = self._bus.commands
+        observed = self._observe(receiving_commands=commands > self._commands)
+        self._commands = commands
+        for name, now in observed.items():
             if self._seen.get(name) == now and self._reported.get(name) != now:
                 self._reported[name] = now
                 self._echo(f"{time:8.1f} s  {now}")
             self._seen[name] = now
 
-    def _observe(self) -> dict[str, str]:
+    def _observe(self, receiving_commands: bool) -> dict[str, str]:
         return {
             "computer": "robot computer on" if self._computer_on() else "robot computer off",
             "motors": f"motors: {self._motor_states()}",
-            "commands": self._commands_received(),
+            "commands": "receiving MIT commands" if receiving_commands else "no MIT commands",
             "harness": "harness on" if self._body.harness else "harness off",
         }
 
     def _motor_states(self) -> str:
-        counts = Counter(m.state.name.lower().replace("_", " ") for m in self._motors)
+        counts = Counter(m.state.name.lower() for m in self._motors)
         return ", ".join(f"{n} {state}" for state, n in counts.most_common())
-
-    def _commands_received(self) -> str:
-        commands = self._bus.commands
-        receiving = commands > self._commands
-        self._commands = commands
-        return "receiving MIT commands" if receiving else "no MIT commands"
