@@ -16,6 +16,8 @@ click = ">=8.5.1,<9"
 python-can = ">=4.6.1,<5"
 pyglfw = ">=2.11.0,<3"
 evdev = ">=2.0.0,<3"
+ruff = ">=0.17.6,<0.18"
+shellcheck = ">=0.11.0,<0.12"
 
 [pypi-dependencies]
 humanoid-twin = { path = ".", editable = true }
@@ -29,6 +31,7 @@ stop = { cmd = "humanoid-twin stop", description = "Stop the twin and switch off
 can-up = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can up", depends-on = ["_robot"], description = "Create the virtual CAN buses (sudo)" }
 can-down = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can down", depends-on = ["_robot"], description = "Remove the virtual CAN buses (sudo)" }
 test = { depends-on = ["_test-ankle", { task = "_test-drivers", environment = "driver" }], description = "Run the tests against the linkage geometry and the roboparty_deploy drivers" }
+lint = { cmd = "ruff format --check && ruff check && shellcheck -S warning scripts/*.sh src/humanoid_twin/robot_computer/*.sh", description = "Check the formatting and lint the Python code and the shell scripts" }
 _robot = "bash scripts/fetch-robot.sh"
 _robot-image = "bash scripts/build-robot-image.sh"
 _test-ankle = "pytest tests/test_ankle.py"

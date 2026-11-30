@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # checkout_roboto_origin <path>...: checks out the paths of roboto_origin, at
 # the revision that Czesio pins, in .cache/roboto_origin. The checkout keeps
 # the paths of earlier calls.
