@@ -86,7 +86,12 @@ class Responder:
         self.can_id = can_id
         self.motor = motor
         self.registers: dict[int, bytes] = {}
-        self.commands = 0  # MIT commands received
+        self._commands = 0
+
+    @property
+    def commands(self) -> int:
+        """MIT commands received so far."""
+        return self._commands
 
     def handle(self, frame_id: int, data: bytes) -> bytes | None:
         """Act on a frame and return the reply, or None for a request it does not know."""
@@ -96,8 +101,8 @@ class Responder:
         if fixed is not None:
             fixed()
         else:
-            self.motor.command = decode_command(data, self.motor.model)
-            self.commands += 1
+            self.motor.follow(decode_command(data, self.motor.model))
+            self._commands += 1
         return self._status()
 
     def _fixed_command(self, data: bytes):
