@@ -2,7 +2,7 @@
 channels = ["conda-forge"]
 name = "humanoid-twin"
 license = "MIT"
-platforms = ["linux-64"]
+platforms = ["linux-64", "linux-aarch64"]
 version = "0.1.0"
 
 [dependencies]
