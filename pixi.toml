@@ -54,4 +54,4 @@ driver = ["driver"]
 
 [feature.driver.tasks]
 _build-drivers = "bash scripts/build-drivers.sh"
-_test-drivers = { cmd = "unshare -rn env PYTHONPATH=.cache/drivers/motors:.cache/drivers/imu pytest tests/test_drivers.py", depends-on = ["_build-drivers"] }
+_test-drivers = { cmd = "bash scripts/test-drivers.sh", depends-on = ["_build-drivers"] }
