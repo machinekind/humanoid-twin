@@ -37,12 +37,19 @@ class MotorConfig:
 
 
 @dataclass(frozen=True)
+class AnkleMotors:
+    """Indices of the two motors that drive an ankle through its rods."""
+
+    long_rod: int
+    short_rod: int
+
+
+@dataclass(frozen=True)
 class RobotConfig:
     motors: tuple[MotorConfig, ...]
     master_id_offset: int  # a motor answers on its CAN ID plus this offset
-    # Indices of the ankle motors: the long-rod and short-rod motor of the
-    # left leg, then of the right leg.
-    ankle_motors: tuple[int, int, int, int]
+    left_ankle: AnkleMotors
+    right_ankle: AnkleMotors
 
     @property
     def buses(self) -> list[str]:
@@ -55,6 +62,7 @@ def load(path: Path) -> RobotConfig:
     motors, robot = document["motors"], document["robot"]
     bus_of_motor = [bus for bus, count in zip(motors["motor_interface"], motors["motor_num"]) for _ in range(count)]
     joint_of_motor = {motor: joint for joint, motor in enumerate(robot["urdf2motor"])}
+    left_long, left_short, right_long, right_short = robot["close_chain_motor_idx"]
     return RobotConfig(
         motors=tuple(
             MotorConfig(
@@ -68,5 +76,6 @@ def load(path: Path) -> RobotConfig:
             for i, can_id in enumerate(motors["motor_id"])
         ),
         master_id_offset=motors["master_id_offset"],
-        ankle_motors=tuple(robot["close_chain_motor_idx"]),
+        left_ankle=AnkleMotors(left_long, left_short),
+        right_ankle=AnkleMotors(right_long, right_short),
     )

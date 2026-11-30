@@ -11,13 +11,13 @@ from dataclasses import dataclass
 import numpy as np
 
 from humanoid_twin.description.ankle import Linkage
-from humanoid_twin.description.robot_config import RobotConfig
+from humanoid_twin.description.robot_config import AnkleMotors, RobotConfig
 
 
 @dataclass(frozen=True)
 class Ankle:
-    motors: list[int]  # long-rod motor, short-rod motor
-    joints: list[int]  # pitch joint, roll joint
+    motors: np.ndarray  # long-rod motor, short-rod motor
+    joints: np.ndarray  # pitch joint, roll joint
     linkage: Linkage
 
 
@@ -36,12 +36,13 @@ class Actuation:
         self._joint = np.array([m.joint for m in config.motors])
         self._sign = np.array([m.sign for m in config.motors])
         self._offset = np.array([m.zero_offset for m in config.motors])
-        a = config.ankle_motors
-        self._ankles = tuple(
-            Ankle([long, short], list(self._joint[[long, short]]), Linkage(left))
-            for long, short, left in ((a[0], a[1], True), (a[2], a[3], False))
-        )
-        self._direct = np.setdiff1d(np.arange(len(config.motors)), a)
+        self._ankles = (self._ankle(config.left_ankle, left=True), self._ankle(config.right_ankle, left=False))
+        ankle_motors = np.concatenate([ankle.motors for ankle in self._ankles])
+        self._direct = np.setdiff1d(np.arange(len(config.motors)), ankle_motors)
+
+    def _ankle(self, motors: AnkleMotors, left: bool) -> Ankle:
+        indices = np.array([motors.long_rod, motors.short_rod])
+        return Ankle(indices, self._joint[indices], Linkage(left))
 
     def read(self, q: np.ndarray, dq: np.ndarray) -> MotorReading:
         """The angles and velocities the motors report at joint angles q and velocities dq."""

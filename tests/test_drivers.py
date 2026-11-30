@@ -15,7 +15,7 @@ import time
 import numpy as np
 import pytest
 
-from humanoid_twin.description.robot_config import DM_J4340P, MotorConfig, RobotConfig
+from humanoid_twin.description.robot_config import DM_J4340P, AnkleMotors, MotorConfig, RobotConfig
 from humanoid_twin.devices import hipnuc
 from humanoid_twin.devices.damiao.bus import MotorBus
 from humanoid_twin.devices.damiao.motor import Motor, State
@@ -46,7 +46,7 @@ print(json.dumps(result))
 
 def test_motor_driver_controls_the_emulated_motor(vcan):
     pytest.importorskip("motors_py")
-    config = RobotConfig((MotorConfig(1, "can0", DM_J4340P, 1.0, 0.0, 0),), 16, (0, 0, 0, 0))
+    config = RobotConfig((MotorConfig(1, "can0", DM_J4340P, 1.0, 0.0, 0),), 16, AnkleMotors(0, 0), AnkleMotors(0, 0))
     motor = Motor(DM_J4340P)
     bus = MotorBus.open(config, [motor], {"can0": vcan})
     responder = bus.responder("can0", 1)
