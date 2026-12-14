@@ -1,5 +1,6 @@
 """A viewer of the running twin, in a process of its own."""
 
+import sys
 import threading
 import time
 from typing import TYPE_CHECKING
@@ -13,6 +14,7 @@ from humanoid_twin.description.model import BASE_BODY, HARNESS
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from humanoid_twin.relay import RemoteState
     from humanoid_twin.session import SharedState
 
 PERIOD = 1 / 60
@@ -23,12 +25,13 @@ CAMERA_ELEVATION = -20.0
 CLOSE_TIMEOUT = 5.0
 
 
-def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], bool]) -> None:
+def watch(model: mujoco.MjModel, state: SharedState | RemoteState, twin_running: Callable[[], bool]) -> None:
     """Show the shared state until the window closes or the twin stops.
 
     The window opens with the scene alone. Tab and Shift+Tab show the side
     panels. Toggling the harness in the Equality section of the right panel
-    toggles it in the twin.
+    toggles it in the twin. It asks twin_running once per frame, before it
+    reads the state.
     """
     # On Wayland, GLFW otherwise loads the system libdecor, whose GTK plugin
     # fails against the libraries of the Pixi environment.
@@ -52,9 +55,12 @@ def watch(model: mujoco.MjModel, state: SharedState, twin_running: Callable[[], 
             window.sync()
             time.sleep(PERIOD)
     # The viewer renders in a daemon thread, which close() only asks to stop.
-    # Exiting the interpreter while it still renders crashes the process.
-    for thread in set(threading.enumerate()) - before:
-        thread.join(CLOSE_TIMEOUT)
+    # Exiting the interpreter while it still renders crashes the process. On
+    # macOS, mjpython renders on the main thread instead, which shows here only
+    # as a dummy thread that cannot be joined.
+    if sys.platform != "darwin":
+        for thread in set(threading.enumerate()) - before:
+            thread.join(CLOSE_TIMEOUT)
 
 
 def _follow_base(camera: mujoco.MjvCamera, model: mujoco.MjModel) -> None:

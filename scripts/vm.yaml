@@ -1,0 +1,79 @@
+# The Linux VM in which the twin runs on macOS: Ubuntu with Docker from the
+# docker-rootful template of Lima. scripts/vm.sh creates it with the project
+# directory mounted at the same path, so the paths are the same on both sides.
+minimumLimaVersion: 2.0.0
+
+base:
+- template:docker-rootful
+
+# The robot software pins its threads to cores 4 to 6, as on the RDK X5,
+# which has 8.
+cpus: 8
+
+param:
+  # The project directory, which scripts/vm.sh sets.
+  root: ""
+
+provision:
+# On every boot, as the README asks on Linux after each reboot: the vcan module
+# for the CAN buses and write access to /dev/uinput for the pad.
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    if ! modprobe vcan; then
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update
+        apt-get install -y "linux-modules-extra-$(uname -r)"
+        modprobe vcan
+    fi
+    modprobe uinput
+    chown "{{.User}}" /dev/uinput
+# EGL of Mesa, with which walk renders its frames without a display.
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    dpkg -s libegl-mesa0 >/dev/null 2>&1 && exit 0
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri
+# The image of the robot software compiles it, which takes more memory than
+# the VM has.
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    if [ ! -f /swapfile ]; then
+        fallocate -l 8G /swapfile
+        chmod 600 /swapfile
+        mkswap /swapfile
+    fi
+    swapon --show=NAME | grep -qx /swapfile || swapon /swapfile
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    command -v pixi >/dev/null 2>&1 && exit 0
+    # The installer needs HOME, which is not set at boot.
+    curl -fsSL https://pixi.sh/install.sh | HOME=/root PIXI_BIN_DIR=/usr/local/bin PIXI_NO_PATH_UPDATE=1 bash
+# The Mac keeps its own environment in .pixi of the shared project directory,
+# so the VM puts a directory of its own disk in its place.
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    pixi="{{.Param.root}}/.pixi"
+    mkdir -p /var/lib/humanoid-twin/pixi "${pixi}"
+    chown "{{.User}}" /var/lib/humanoid-twin/pixi
+    mountpoint -q "${pixi}" || mount --bind /var/lib/humanoid-twin/pixi "${pixi}"
+
+probes:
+- script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    if ! timeout 120s bash -c 'until command -v pixi && mountpoint -q "{{.Param.root}}/.pixi"; do sleep 3; done'; then
+      echo >&2 "pixi is not installed yet"
+      exit 1
+    fi
+  hint: See "/var/log/cloud-init-output.log" in the guest
