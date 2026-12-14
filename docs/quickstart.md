@@ -16,6 +16,9 @@ pixi run can-up
 sudo chown $USER /dev/uinput
 ```
 
+On macOS, `pixi run can-up` also starts the Linux VM, which already grants the
+write access, so the second command is not needed.
+
 ## Start the four programs
 
 Each in its own terminal, in this order:

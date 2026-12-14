@@ -2,7 +2,7 @@
 channels = ["conda-forge"]
 name = "humanoid-twin"
 license = "MIT"
-platforms = ["linux-64", "linux-aarch64"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
 version = "0.1.0"
 
 [dependencies]
@@ -11,14 +11,17 @@ mujoco = ">=3.17.0,<4"
 numpy = ">=2.5.5,<3"
 pyyaml = ">=6.0.3,<7"
 pytest = ">=9.2.0,<10"
-pyroute2 = ">=0.9.5,<0.10"
 click = ">=8.5.1,<9"
 python-can = ">=4.6.1,<5"
 pyglfw = ">=2.11.0,<3"
-evdev = ">=2.0.0,<3"
 pillow = ">=13.0.0,<14"
 ruff = ">=0.17.6,<0.18"
 shellcheck = ">=0.11.0,<0.12"
+
+# The vcan buses through netlink and the pad through uinput exist only on Linux.
+[target.linux.dependencies]
+pyroute2 = ">=0.9.5,<0.10"
+evdev = ">=2.0.0,<3"
 
 [pypi-dependencies]
 humanoid-twin = { path = ".", editable = true }
@@ -37,6 +40,24 @@ walk = { cmd = "python tests/walk/run.py", env = { MUJOCO_GL = "egl" }, depends-
 _robot = "bash scripts/fetch-robot.sh"
 _robot-image = "bash scripts/build-robot-image.sh"
 _test-unit = { cmd = "pytest tests --ignore=tests/test_drivers.py", depends-on = ["_robot"] }
+
+# On macOS the commands run in the Linux VM of scripts/vm.sh, apart from the
+# view, which opens its window on the Mac. MuJoCo opens windows on macOS only
+# under mjpython.
+[target.osx-arm64.tasks]
+twin = { cmd = "bash scripts/vm.sh pixi run twin", description = "Run the twin for the robot software, in the VM" }
+view = { cmd = "mjpython -m humanoid_twin view", depends-on = ["_robot"], description = "Show the twin running in the VM" }
+robot = { cmd = "bash scripts/vm.sh pixi run robot", description = "Run the robot software, which drives the twin, in the VM" }
+pad = { cmd = "bash scripts/vm.sh pixi run pad", description = "Drive a virtual gamepad with keys in the terminal, in the VM" }
+stop = { cmd = "bash scripts/vm.sh pixi run stop", description = "Stop the twin and switch off the robot computer, in the VM" }
+can-up = { cmd = "bash scripts/vm.sh pixi run can-up", description = "Start the VM and create the virtual CAN buses in it" }
+can-down = { cmd = "bash scripts/vm.sh pixi run can-down", description = "Remove the virtual CAN buses in the VM" }
+test = { cmd = "bash scripts/vm.sh pixi run test", description = "Run the tests in the VM" }
+walk = { cmd = "bash scripts/vm.sh pixi run walk", description = "Walk the robot through the whole chain, in the VM" }
+vm-stop = { cmd = "limactl stop humanoid-twin", description = "Stop the VM, which frees its memory" }
+
+[feature.driver]
+platforms = ["linux-64", "linux-aarch64"]
 
 [feature.driver.dependencies]
 cmake = ">=4.5.1,<5"

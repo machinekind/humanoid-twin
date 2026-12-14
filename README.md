@@ -17,7 +17,8 @@ devices in place of the robot hardware:
 ## Run
 
 The twin needs Linux with the `vcan` kernel module, [Pixi](https://pixi.sh),
-Docker and `sudo`. Pixi installs everything else. The pad needs a terminal that
+Docker and `sudo`, or a Mac, [as below](#on-macos). Pixi installs everything
+else. The pad needs a terminal that
 reports key releases, such as foot, kitty, Ghostty or Alacritty.
 
 ```bash
@@ -33,6 +34,27 @@ The first two commands prepare the machine until the next reboot: the CAN
 interfaces and write access for the virtual gamepad. The other four each run in
 a terminal of their own until Ctrl+C. [Quickstart](docs/quickstart.md) takes
 the robot through a first walk.
+
+### On macOS
+
+On a Mac with Apple silicon, the twin runs in a Linux VM of
+[Lima](https://lima-vm.io), and only the view opens its window on the Mac. The
+Mac needs Pixi, Lima (`brew install lima`) and one of the terminals above for
+the pad. The commands stay the same, apart from the write access for the
+virtual gamepad, which the VM grants by itself:
+
+```bash
+pixi run can-up
+pixi run twin
+pixi run robot
+pixi run view
+pixi run pad
+```
+
+The first `pixi run can-up` creates the VM with Ubuntu, Docker and Pixi, which
+takes a few minutes, and after a reboot of the Mac it starts the VM again.
+`pixi run vm-stop` stops the VM to free its memory, and
+`limactl delete humanoid-twin` removes it.
 
 ## Licence
 

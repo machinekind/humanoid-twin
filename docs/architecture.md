@@ -15,6 +15,20 @@ flowchart LR
     pad -- "harness" --> twin
 ```
 
+## On macOS
+
+The interfaces exist only on Linux, so on macOS the twin, the robot computer
+and the pad run in a Linux VM of [Lima](https://lima-vm.io), which
+`scripts/vm.yaml` describes. The VM mounts the project directory at the same
+path, and the pixi tasks of the Mac run the tasks of the same name in it
+through `scripts/vm.sh`. The pad reads the keys of the Mac terminal through
+that command.
+
+Only the view runs on the Mac, so that its window opens there. It cannot map
+the shared state file across the VM, so it starts `humanoid-twin relay` in the
+VM and exchanges the state with it through the standard streams of that
+command, once per frame.
+
 ## Find the code
 
 | Package | What it holds |
@@ -26,6 +40,7 @@ flowchart LR
 | `robot_computer` | The Roboto Origin Runtime container and the robot software on it. |
 | `pad` | The gamepad driven by keys held in the terminal. |
 | `session.py` | The files through which the processes of a running twin find each other. |
+| `relay.py` | The shared state of a twin in the VM on macOS, passed to the view on the Mac. |
 | `viewer.py` | The window of `view`. |
 | `programs` | The programs of the commands, each assembled from the parts it needs. |
 | `cli.py` | The commands, which run the programs and show why one refuses to run. |
