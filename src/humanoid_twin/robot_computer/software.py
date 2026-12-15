@@ -35,7 +35,7 @@ class RobotSoftware:
         """Run the software and start it again whenever it ends, until the
         robot computer is switched off. Passes on every line of its log."""
         while True:
-            self._run(on_line)
+            self.run_once(on_line)
             if not self._computer.container_running():
                 return
             on_restart()
@@ -46,7 +46,8 @@ class RobotSoftware:
         if self._process is not None:
             self._process.wait()
 
-    def _run(self, on_line: Callable[[str], None]) -> None:
+    def run_once(self, on_line: Callable[[str], None]) -> None:
+        """Run one instance and forward its log until it exits."""
         gamepad = "gamepad" if self._gamepad else "no-gamepad"
         self._process = subprocess.Popen(
             self._computer.exec(

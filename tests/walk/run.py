@@ -113,8 +113,12 @@ def walk(root: Path, container: str, process: str, runtime: Runtime) -> tuple[np
         computer.switch_on(session.imu_link.resolve())
         docker.run("cp", str(JOY), f"{computer.name}:/tmp/joy.py").check_returncode()
         software = RobotSoftware(computer, "default", gamepad=False)
-        threading.Thread(target=software.supervise, args=(log.append, lambda: None), daemon=True).start()
-        wait_for(lambda: any("Press 'X'" in line for line in log), timeout=60.0)
+        # A restart would hide a failure of the runtime under test.
+        worker = threading.Thread(target=software.run_once, args=(log.append,), daemon=True)
+        worker.start()
+        wait_for(lambda: not worker.is_alive() or any("Press 'X'" in line for line in log), timeout=60.0)
+        if not worker.is_alive():
+            raise click.ClickException("Robot software exited during startup\n" + "\n".join(log[-20:]))
         state = session.attach(body_model.load())
         recorder = Recorder(state)
         try:
@@ -125,7 +129,9 @@ def walk(root: Path, container: str, process: str, runtime: Runtime) -> tuple[np
             press(computer, f"stick:0.5:{WALK}", "stick:0:1")
         finally:
             rows = recorder.stop()
-        return rows, start, log
+        if not worker.is_alive():
+            raise click.ClickException("Robot software exited during the walk\n" + "\n".join(log[-20:]))
+        return rows, start, log.copy()
     finally:
         computer.switch_off()
         twin.terminate()
