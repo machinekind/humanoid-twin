@@ -1,6 +1,7 @@
 """The robot computer with the robot software, which drives the running twin."""
 
 import signal
+import subprocess
 from typing import TYPE_CHECKING
 
 from pyroute2 import IPRoute
@@ -17,8 +18,10 @@ from humanoid_twin.session import Session
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from humanoid_twin.robot_computer.runtime import Runtime
 
-def run(policy: str, verbose: bool, echo: Callable[[str], None]) -> None:
+
+def run(runtime: Runtime, policy: str, verbose: bool, echo: Callable[[str], None]) -> None:
     """Run the robot software until Ctrl+C, then switch off the robot computer.
 
     It shows the events of the log of the robot software, or the whole log if
@@ -28,7 +31,11 @@ def run(policy: str, verbose: bool, echo: Callable[[str], None]) -> None:
     if session.running_pid() is None:
         raise Refused(NO_TWIN)
     _require_buses()
-    computer = RobotComputer()
+    try:
+        runtime.prepare()
+    except subprocess.CalledProcessError as e:
+        raise Refused(f"could not build {runtime.image}") from e
+    computer = RobotComputer(runtime=runtime)
     software = RobotSoftware(computer, policy)
     try:
         computer.switch_on(session.imu_link.resolve())

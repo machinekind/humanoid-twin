@@ -5,9 +5,13 @@ from typing import TYPE_CHECKING
 import click
 
 from humanoid_twin.programs import Refused, buses, pad, robot, twin, view
+from humanoid_twin.robot_computer.runtime import RUNTIMES
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+
+runtime_option = click.option("--runtime", type=click.Choice(RUNTIMES), default="upstream", show_default=True)
 
 
 def _run(program: Callable[..., None], *args) -> None:
@@ -36,15 +40,16 @@ def view_command() -> None:
 
 
 @main.command("robot")
+@runtime_option
 @click.option("--policy", default="default", show_default=True, help="Policy configuration of roboparty_deploy.")
 @click.option("--verbose", is_flag=True, help="Show the whole log of the robot software.")
-def robot_command(policy: str, verbose: bool) -> None:
+def robot_command(runtime: str, policy: str, verbose: bool) -> None:
     """Run the robot computer with the robot software, which drives the running twin, until Ctrl+C.
 
     The robot software starts again whenever it ends, for example after a
     safety stop. Ctrl+C stops it and switches off the robot computer.
     """
-    _run(robot.run, policy, verbose, click.echo)
+    _run(robot.run, RUNTIMES[runtime], policy, verbose, click.echo)
 
 
 @main.command("pad")
