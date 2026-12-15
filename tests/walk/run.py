@@ -24,7 +24,8 @@ from PIL import Image
 from humanoid_twin import paths
 from humanoid_twin.description import model as body_model
 from humanoid_twin.robot_computer import docker
-from humanoid_twin.robot_computer.computer import IMAGE, RobotComputer
+from humanoid_twin.robot_computer.computer import RobotComputer
+from humanoid_twin.robot_computer.runtime import UPSTREAM
 from humanoid_twin.robot_computer.software import RobotSoftware
 from humanoid_twin.session import Session
 
@@ -44,7 +45,9 @@ X, A, B = 2, 0, 1
 def network() -> str:
     """A container that only holds a network namespace, and its process."""
     docker.run("rm", "-f", NETWORK)
-    started = docker.run("run", "-d", "--name", NETWORK, "--network", "none", "--entrypoint", "sleep", IMAGE, "inf")
+    started = docker.run(
+        "run", "-d", "--name", NETWORK, "--network", "none", "--entrypoint", "sleep", UPSTREAM.image, "inf"
+    )
     if started.returncode != 0:
         raise RuntimeError(started.stderr)
     try:
