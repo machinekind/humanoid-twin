@@ -91,8 +91,8 @@ class Recorder:
 
 
 def press(computer: RobotComputer, *steps: str) -> None:
-    script = f"source /opt/ros/humble/setup.bash && python3 /tmp/joy.py {' '.join(steps)}"
-    subprocess.run(computer.exec("bash", "-c", script), capture_output=True, check=True)
+    script = 'source "/opt/ros/${ROS_DISTRO}/setup.bash" && python3 /tmp/joy.py "$@"'
+    subprocess.run(computer.exec("bash", "-c", script, "joy", *steps), check=True)
 
 
 def walk(root: Path, process: str, runtime: Runtime) -> tuple[np.ndarray, float, list[str]]:
@@ -117,12 +117,15 @@ def walk(root: Path, process: str, runtime: Runtime) -> tuple[np.ndarray, float,
         wait_for(lambda: any("Press 'X'" in line for line in log), timeout=60.0)
         state = session.attach(body_model.load())
         recorder = Recorder(state)
-        press(computer, f"press:{X}:3", f"press:{A}:6", f"press:{B}:3")
-        state.harness = False
-        press(computer, "stick:0:2")
-        start = state.time
-        press(computer, f"stick:0.5:{WALK}", "stick:0:1")
-        return recorder.stop(), start, log
+        try:
+            press(computer, f"press:{X}:3", f"press:{A}:6", f"press:{B}:3")
+            state.harness = False
+            press(computer, "stick:0:2")
+            start = state.time
+            press(computer, f"stick:0.5:{WALK}", "stick:0:1")
+        finally:
+            rows = recorder.stop()
+        return rows, start, log
     finally:
         computer.switch_off()
         twin.terminate()

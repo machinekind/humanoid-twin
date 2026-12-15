@@ -8,7 +8,8 @@ policy=$1
 gamepad=$2
 pid_file=$3
 
-source /opt/ros/humble/setup.bash || exit 1
+# shellcheck source=/dev/null
+source "/opt/ros/${ROS_DISTRO}/setup.bash" || exit 1
 source /opt/roboto_ws/install/setup.bash || exit 1
 cd /opt/roboto_ws || exit 1
 echo $$ > "$pid_file"
