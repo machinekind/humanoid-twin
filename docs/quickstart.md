@@ -61,4 +61,5 @@ CAN interfaces.
 ## Without a desktop
 
 `pixi run walk` takes the same steps by itself, apart from a running twin,
-and saves frames to `.cache/walk/walk.png`.
+and saves frames to `.cache/walk/walk.png`. To test other builds, see
+[Choose the robot software](../README.md#choose-the-robot-software).
