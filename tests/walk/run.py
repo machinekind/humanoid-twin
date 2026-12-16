@@ -17,18 +17,22 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import click
 import mujoco
 import numpy as np
 from PIL import Image
 
 from humanoid_twin import paths
+from humanoid_twin.cli import runtime_option
 from humanoid_twin.description import model as body_model
 from humanoid_twin.robot_computer import docker
-from humanoid_twin.robot_computer.computer import IMAGE, RobotComputer
+from humanoid_twin.robot_computer.computer import RobotComputer
+from humanoid_twin.robot_computer.runtime import RUNTIMES
 from humanoid_twin.robot_computer.software import RobotSoftware
 from humanoid_twin.session import Session
 
 if TYPE_CHECKING:
+    from humanoid_twin.robot_computer.runtime import Runtime
     from humanoid_twin.session import SharedState
 
 NETWORK = "humanoid-twin-walk-network"
@@ -41,10 +45,10 @@ X, A, B = 2, 0, 1
 
 
 @contextlib.contextmanager
-def network() -> str:
+def network(image: str) -> str:
     """A container that only holds a network namespace, and its process."""
     docker.run("rm", "-f", NETWORK)
-    started = docker.run("run", "-d", "--name", NETWORK, "--network", "none", "--entrypoint", "sleep", IMAGE, "inf")
+    started = docker.run("run", "-d", "--name", NETWORK, "--network", "none", "--entrypoint", "sleep", image, "inf")
     if started.returncode != 0:
         raise RuntimeError(started.stderr)
     try:
@@ -87,17 +91,21 @@ class Recorder:
 
 
 def press(computer: RobotComputer, *steps: str) -> None:
-    script = f"source /opt/ros/humble/setup.bash && python3 /tmp/joy.py {' '.join(steps)}"
-    subprocess.run(computer.exec("bash", "-c", script), capture_output=True, check=True)
+    script = 'source "/opt/ros/${ROS_DISTRO}/setup.bash" && python3 /tmp/joy.py "$@"'
+    subprocess.run(computer.exec("bash", "-c", script, "joy", *steps), check=True)
 
 
-def walk(root: Path, process: str) -> tuple[np.ndarray, float, list[str]]:
+def walk(root: Path, process: str, runtime: Runtime) -> tuple[np.ndarray, float, list[str]]:
     """The recorded positions, the time the walk started and the log of the robot software."""
     session = Session(root / ".cache")
     subprocess.run(in_network(process, root, str(CLI), "can", "up", as_user=False), check=True, capture_output=True)
     twin = subprocess.Popen(in_network(process, root, str(CLI), "run"), stdout=subprocess.DEVNULL)
     computer = RobotComputer(
-        COMPUTER, network=f"container:{NETWORK}", gamepad=False, heartbeat=root / ".cache/robot-computer/alive"
+        COMPUTER,
+        network=f"container:{NETWORK}",
+        gamepad=False,
+        heartbeat=root / ".cache/robot-computer/alive",
+        runtime=runtime,
     )
     log: list[str] = []
     try:
@@ -109,12 +117,15 @@ def walk(root: Path, process: str) -> tuple[np.ndarray, float, list[str]]:
         wait_for(lambda: any("Press 'X'" in line for line in log), timeout=60.0)
         state = session.attach(body_model.load())
         recorder = Recorder(state)
-        press(computer, f"press:{X}:3", f"press:{A}:6", f"press:{B}:3")
-        state.harness = False
-        press(computer, "stick:0:2")
-        start = state.time
-        press(computer, f"stick:0.5:{WALK}", "stick:0:1")
-        return recorder.stop(), start, log
+        try:
+            press(computer, f"press:{X}:3", f"press:{A}:6", f"press:{B}:3")
+            state.harness = False
+            press(computer, "stick:0:2")
+            start = state.time
+            press(computer, f"stick:0.5:{WALK}", "stick:0:1")
+        finally:
+            rows = recorder.stop()
+        return rows, start, log
     finally:
         computer.switch_off()
         twin.terminate()
@@ -150,12 +161,20 @@ def foot_lift(model: mujoco.MjModel, rows: np.ndarray) -> float:
     return float((heights.max(axis=0) - heights.min(axis=0)).min())
 
 
-def main() -> int:
-    with tempfile.TemporaryDirectory() as directory, network() as process:
+@click.command()
+@runtime_option
+def main(runtime: str) -> None:
+    """Run the automated walk with the selected robot software."""
+    selected = RUNTIMES[runtime]
+    try:
+        selected.prepare()
+    except subprocess.CalledProcessError as e:
+        raise click.ClickException(f"could not build {selected.image}") from e
+    with tempfile.TemporaryDirectory() as directory, network(selected.image) as process:
         root = Path(directory)
         (root / ".cache").mkdir()
         (root / ".cache/roboto_origin").symlink_to(paths.ROBOTO_ORIGIN)
-        rows, start, log = walk(root, process)
+        rows, start, log = walk(root, process, selected)
     model = body_model.load()
     walking = rows[rows[:, 0] >= start]
     render(model, rows, np.linspace(start + 1.0, start + 2.0, 10), OUTPUT / "walk.png")
@@ -169,8 +188,9 @@ def main() -> int:
     for check, passed in checks.items():
         print(f"{'pass' if passed else 'FAIL'}  {check}")
     print(f"frames of the walk: {OUTPUT / 'walk.png'}")
-    return 0 if all(checks.values()) else 1
+    if not all(checks.values()):
+        sys.exit(1)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

@@ -24,7 +24,15 @@ def publish(seconds: float, button: int | None = None, forward: float = 0.0) -> 
 
 
 rclpy.init()
-publisher = rclpy.create_node("walk").create_publisher(Joy, "/joy", 10)
+node = rclpy.create_node("walk")
+publisher = node.create_publisher(Joy, "/joy", 10)
+# The first press lasts only 200 ms. Wait for discovery before starting it.
+deadline = time.monotonic() + 10
+while publisher.get_subscription_count() == 0:
+    if time.monotonic() >= deadline:
+        sys.exit("No subscriber discovered on /joy")
+    rclpy.spin_once(node, timeout_sec=0.05)
+
 for step in sys.argv[1:]:
     kind, value, seconds = step.split(":")
     if kind == "press":

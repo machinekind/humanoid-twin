@@ -26,16 +26,15 @@ humanoid-twin = { path = ".", editable = true }
 [tasks]
 twin = { cmd = "humanoid-twin run", depends-on = ["_robot"], description = "Run the twin for the robot software" }
 view = { cmd = "humanoid-twin view", depends-on = ["_robot"], description = "Show the running twin" }
-robot = { cmd = "humanoid-twin robot", depends-on = ["_robot-image"], description = "Run the robot software, which drives the twin" }
+robot = { cmd = "humanoid-twin robot", description = "Run the robot software, which drives the twin" }
 pad = { cmd = "humanoid-twin pad", description = "Drive a virtual gamepad with keys in the terminal" }
 stop = { cmd = "humanoid-twin stop", description = "Stop the twin and switch off the robot computer" }
 can-up = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can up", depends-on = ["_robot"], description = "Create the virtual CAN buses (sudo)" }
 can-down = { cmd = "sudo \"$CONDA_PREFIX/bin/humanoid-twin\" can down", depends-on = ["_robot"], description = "Remove the virtual CAN buses (sudo)" }
 test = { depends-on = ["_test-unit", { task = "_test-drivers", environment = "driver" }], description = "Run the unit tests and the tests against the roboparty_deploy drivers" }
 lint = { cmd = "ruff format --check && ruff check && shellcheck -S warning scripts/*.sh src/humanoid_twin/robot_computer/*.sh", description = "Check the formatting and lint the Python code and the shell scripts" }
-walk = { cmd = "python tests/walk/run.py", env = { MUJOCO_GL = "egl" }, depends-on = ["_robot", "_robot-image"], description = "Walk the robot through the whole chain, apart from a running twin (sudo)" }
+walk = { cmd = "python tests/walk/run.py", env = { MUJOCO_GL = "egl" }, depends-on = ["_robot"], description = "Walk the robot through the whole chain, apart from a running twin (sudo)" }
 _robot = "bash scripts/fetch-robot.sh"
-_robot-image = "bash scripts/build-robot-image.sh"
 _test-unit = { cmd = "pytest tests --ignore=tests/test_drivers.py", depends-on = ["_robot"] }
 
 [feature.driver.dependencies]

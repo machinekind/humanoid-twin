@@ -6,7 +6,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/quiet.sh"
 
 runtime_revision=0900fafe73df4e77cf58cca8e9c419d990acdbbc
-image=humanoid-twin-robot:humble
+image=$1
 
 docker=(docker)
 [ -n "${DOCKER_HOST:-}" ] || [ -w /var/run/docker.sock ] || docker=(sudo docker)
