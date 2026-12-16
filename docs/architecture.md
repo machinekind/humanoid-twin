@@ -23,7 +23,7 @@ flowchart LR
 | `simulation` | The body in MuJoCo, the conversion between motors and joints, and the real-time loop. |
 | `devices` | The hardware the robot software talks to: the Damiao motors on CAN, the HiPNUC IMU and the vcan buses. |
 | `events.py` | The changes in the hardware that `run` reports. |
-| `robot_computer` | The Roboto Origin Runtime container and the robot software on it. |
+| `robot_computer` | The [runtime selection](../README.md#choose-the-robot-software), container and robot software on it. |
 | `pad` | The gamepad driven by keys held in the terminal. |
 | `session.py` | The files through which the processes of a running twin find each other. |
 | `viewer.py` | The window of `view`. |
